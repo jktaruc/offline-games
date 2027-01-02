@@ -4,6 +4,7 @@ import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 import { grassLayers } from '../js/ronin-vegetation/grass.js';
 import { groundLight } from '../js/ronin-vegetation/ground.js';
 import { PRESETS } from '../js/ronin-vegetation/field.js';
+import { cockatooUV } from '../js/cockatoo-uv.js';
 
 for (const preset of ['low','high']) {
   test(preset+' turf varies shoot height within the previous vertex budget', () => {
@@ -22,6 +23,10 @@ for (const preset of ['low','high']) {
     assert.ok(bunch.index.count <= (preset==='low'?75:150));
     assert.deepEqual(positions.array, grassLayers(T,PRESETS[preset],{}).tussock[0].attributes.position.array);
     assert.equal(layers.tussock[1],layers.distant[1]);
+    const shader={...T.ShaderLib.standard,uniforms:{}};
+    layers.tussock[1].onBeforeCompile(shader);
+    assert.equal(shader.uniforms.rvUV,cockatooUV);
+    assert.match(shader.vertexShader,/vColor.rgb=mix\(vColor.rgb,turf,rvUV/);
   });
 }
 
@@ -38,6 +43,8 @@ test('Foraging shadows only follow visible grounded birds and release with terra
   const { vertexShader, fragmentShader } = T.ShaderLib.standard;
   const shader = {vertexShader,fragmentShader,uniforms:{}};
   material.onBeforeCompile(shader);
+  assert.equal(shader.uniforms.rvUV,cockatooUV);
+  assert.match(shader.fragmentShader,/rvUV\*lawn/);
   const {rvFeeding,rvForagers} = shader.uniforms;
   const birds = [2,5].map(x => ({model:{root:{parent:true,visible:true}},
     pos:new T.Vector3(x,1,3),yaw:0,state:'ground'}));

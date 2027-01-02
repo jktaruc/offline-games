@@ -2,7 +2,8 @@
 // Resource ownership, prey attachment, rewards and interruption stay in the game.
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
-import { smallPrey } from './small-animals.js?v=92422ff06f';
+import { edibleMaterial } from '../cockatoo-uv.js?v=2c8fe7f5c1';
+import { smallPrey } from './small-animals.js?v=2c8fe7f5c1';
 
 const sockets = {
   cockatoo: [0, -0.045, -0.061, ['gumnut', 'lawn']],
@@ -132,6 +133,7 @@ export function equipForaging(model, id) {
   if (!sockets[id]) return model;
   const [x, y, z, kinds] = sockets[id];
   const material = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.79 });
+  if (id === 'cockatoo') edibleMaterial(material);
   // Stable scene hierarchy so a tour can seek across a complete feeding bout.
   const props = kinds.map((kind) => {
     const o =

@@ -1,10 +1,10 @@
 // Story-local use of the painted family portrait and the same flight,
 // approach and branch motors as other followers. No family save state.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Follower } from './companions.js?v=92422ff06f';
-import { TwigPlay } from './twig-play.js?v=92422ff06f';
-import { branchSampler } from './ronin-wildlife/bark.js?v=92422ff06f';
-import { contactFrame } from './ronin-wildlife/contact.js?v=92422ff06f';
+import { Follower } from './companions.js?v=2c8fe7f5c1';
+import { TwigPlay } from './twig-play.js?v=2c8fe7f5c1';
+import { branchSampler } from './ronin-wildlife/bark.js?v=2c8fe7f5c1';
+import { contactFrame } from './ronin-wildlife/contact.js?v=2c8fe7f5c1';
 
 const V=T.Vector3;
 const {sin,cos,abs,hypot,atan2,PI,min,max}=Math;

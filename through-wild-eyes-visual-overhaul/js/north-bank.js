@@ -1,13 +1,13 @@
 // North of the river, only in the Powerhouse edition. Keep all elevations
 // and solid geometry in world metres. No separate renderer or network data.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import {gridSampler,random} from './ronin-vegetation/field.js?v=92422ff06f';
-import {mergeStatic} from './perf.js?v=92422ff06f';
-import {district} from './riverfront.js?v=92422ff06f';
-import data from './north-data.js?v=92422ff06f';
-import {createStadium} from './stadium.js?v=92422ff06f';
-import {createCathedralSquare} from './cathedral-square.js?v=92422ff06f';
-import {victoriaZ} from './north-edge.js?v=92422ff06f';
+import {gridSampler,random} from './ronin-vegetation/field.js?v=2c8fe7f5c1';
+import {mergeStatic} from './perf.js?v=2c8fe7f5c1';
+import {district} from './riverfront.js?v=2c8fe7f5c1';
+import data from './north-data.js?v=2c8fe7f5c1';
+import {createStadium} from './stadium.js?v=2c8fe7f5c1';
+import {createCathedralSquare} from './cathedral-square.js?v=2c8fe7f5c1';
+import {victoriaZ} from './north-edge.js?v=2c8fe7f5c1';
 
 function inside(x,z,poly) {
   let odd=false;

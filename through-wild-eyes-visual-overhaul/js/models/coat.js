@@ -1,4 +1,5 @@
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
+import { cockatooUV } from '../cockatoo-uv.js?v=2c8fe7f5c1';
 // Wildlife UVs are authored in pixels on the original 1254 square atlas.
 // Ship a 1024 square WebP for mipmapping on WebGL 1. A failed texture must
 // never interrupt a flight. The vertex colours double as a fallback palette.
@@ -11,6 +12,7 @@ function animalMaterial(scene) {
   const flat = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
   flat.needsUpdate = true;
   const uniforms = {
+    cockatooUV,
     atlas: { value: flat },
     ready: { value: 0 },
     furDrift: { value: 0 },
@@ -108,7 +110,7 @@ function animalMaterial(scene) {
     fragmentShader: `
     varying vec3 n,v,paint,info,crown,localPoint;
     varying vec2 coord;
-    uniform float skyPhase,ready,directLight,rainFilm,pin,moonRim;
+    uniform float skyPhase,ready,directLight,rainFilm,pin,moonRim,cockatooUV;
     uniform vec3 sunDirection;
     uniform sampler2D atlas;
     // A small, stable colour variation along a hair or a feather barb.
@@ -123,6 +125,44 @@ function animalMaterial(scene) {
       f=f*f*(3.-2.*f);
       return mix(mix(grain(q),grain(q+vec2(1.,0.)),f.x),
                  mix(grain(q+vec2(0.,1.)),grain(q+1.),f.x),f.y)-.5;
+    }
+    // Illustrative false colour, not a measured reflectance map. The
+    // markings live on the rest pose and individual vanes, so even a
+    // folded, flexing or replayed wing carries its own pattern.
+    vec3 plumeTint(float kind,vec3 p,float mm){
+      vec3 pearl=vec3(.89,.91,1.08);
+      vec3 lilac=vec3(.60,.46,1.17);
+      vec3 ice=vec3(.44,.96,1.19);
+      if(kind<.1){
+        // A soft arc behind each cheek, fading towards the bill.
+        vec2 ear=(p.yz-vec2(-.019,.013))/vec2(.029,.037);
+        float cheekMask=1.-smoothstep(.42,1.35,dot(ear,ear));
+        return mix(pearl,mix(ice,lilac,cheekMask),cheekMask*smoothstep(.012,.039,abs(p.x)));
+      }
+      if(kind<.15) return mix(pearl,ice,.57*smoothstep(-.04,.084,p.y));
+      if(kind<.34){
+        // Short upper coverts meet the inner fan in a blue shoulder.
+        vec2 d=vec2(coord.x,1.-coord.y)*1254.-vec2(55.,736.);
+        float along=d.y-d.x*(117./220.);
+        return mix(pearl,ice,smoothstep(-29.,49.,along));
+      }
+      if(kind<.41){
+        // Reconstruct the long and transverse axes of each flight or
+        // tail feather. A curved lilac band gives way to pale tips.
+        vec2 d=vec2(coord.x,1.-coord.y)*1254.-vec2(387.,987.);
+        float across=abs(dot(d,vec2(195.,-184.))/5317.);
+        float along=dot(d,vec2(13.,15.))/5317.+.115*across*across;
+        float band=1.-smoothstep(.06,.23,abs(along-.76));
+        float shaft=1.-smoothstep(.02,.14,across);
+        vec3 vane=mix(pearl,ice,smoothstep(.14,.61,along));
+        return mix(mix(vane,lilac,band),vec3(1.),.55*shaft*(1.-smoothstep(1.,4.,mm)));
+      }
+      // Folded coverts fall in overlapping arcs from the shoulder.
+      float sweep=p.z-.61*p.y+2.8*p.y*p.y;
+      float ripple=.5+.5*cos(117.*sweep);
+      float scallop=ripple*(1.-smoothstep(4.,17.,mm));
+      vec3 mantle=mix(ice,lilac,.26+.65*smoothstep(-.08,.16,sweep));
+      return mix(mantle,pearl,.09+.43*scallop);
     }
     void main(){
       vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.);
@@ -465,6 +505,12 @@ function animalMaterial(scene) {
       if(kind>.04 && kind<.47 && abs(kind-.25)>.02){
         vec3 over=max(result-.57,vec3(0.));
         result=result-over+over/(1.+over*1.65);
+        // Only cockatoo feather tags enter this block. Keep the yellow
+        // crest and the sulphur wash beneath the flight feathers.
+        if(cockatooUV>0. && abs(kind-.1875)>.02){
+          float strength=cockatooUV*(kind>.28 && kind<.4 && !gl_FrontFacing ? .38 : 1.);
+          result*=mix(vec3(1.),plumeTint(kind,P,mm),strength);
+        }
       }
       gl_FragColor=vec4(result,1.);
       #include <colorspace_fragment>
