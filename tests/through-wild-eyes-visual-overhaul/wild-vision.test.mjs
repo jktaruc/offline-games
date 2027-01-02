@@ -105,3 +105,52 @@ test('colour key is shared by edible props and film seed heads, with no markers 
   assert.equal(cockatooUV.value,0);
   assert.equal(v.seeds.mesh.visible,false);
 });
+
+test('Fox view fades both ways and clears all night cues on a species change',async()=>{
+  const {foxSight}=await import('../../through-wild-eyes-visual-overhaul/js/fox-light.js');
+  const g={W:{atmo:{night:1},render(){}},save:migrate(null),animal:{species:{id:'flyingfox'}},rig:{}};
+  const v=new Vision(g),u=v.mat.uniforms;
+  assert.equal(v.advance(.05),null);
+  g.save.settings.vision=true;
+  for(let i=0;i<4;i++)v.advance(.05);
+  const half=foxSight.value;
+  assert.ok(half>.40 && half<.6);
+  assert.equal(u.foxFade.value,half);
+  assert.equal(u.strength.value,0);
+  g.save.settings.vision=false;
+  assert.equal(v.advance(.05),VISION.flyingfox);
+  assert.ok(foxSight.value>0 && foxSight.value<half);
+  g.rig.reduced=true;
+  assert.equal(v.advance(0),null);
+  g.save.settings.vision=true;
+  v.advance(0);
+  assert.equal(foxSight.value,1);
+  g.W.atmo.night=.32;
+  v.advance(0);
+  assert.equal(foxSight.value,.32);
+  g.animal.species.id='cockatoo';
+  assert.equal(v.advance(0),null);
+  assert.equal(foxSight.value,0);
+  assert.equal(u.foxFade.value,0);
+});
+
+test('Light sampling never overwrites its input and returns the previous framebuffer',async()=>{
+  const {NightMeter}=await import('../../through-wild-eyes-visual-overhaul/js/fox-light.js');
+  const m=new NightMeter(), normal={};
+  let target=normal,count=0;
+  const r={getRenderTarget:()=>target,setRenderTarget:t=>{target=t;},render:quad=>{
+    assert.notEqual(target.texture,quad.material.uniforms.last.value);
+    assert.equal(target.width*target.height,1);
+    assert.equal(quad.material.uniforms.first.value,count===0);
+    count++;
+  }};
+  const a=m.update(r,null,{},0);
+  assert.equal(m.update(r,null,{},.04),a);
+  assert.notEqual(m.update(r,null,{},.07),a);
+  assert.equal(count,2);
+  assert.equal(target,normal);
+  m.reset();
+  r.render=()=>{throw Error('interruption')};
+  assert.throws(()=>m.update(r,null,{},0),/interruption/);
+  assert.equal(target,normal);
+});

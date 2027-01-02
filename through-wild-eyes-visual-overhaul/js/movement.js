@@ -1,9 +1,9 @@
-import {mealPose} from './ronin-wildlife/family-motion.js?v=2c8fe7f5c1';
-import {socialFrame} from './ronin-wildlife/social-motion.js?v=2c8fe7f5c1';
-import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=2c8fe7f5c1';
-import { observer } from './ronin-wildlife/stance.js?v=2c8fe7f5c1';
-import { footSupport } from './ronin-wildlife/contact.js?v=2c8fe7f5c1';
-import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=2c8fe7f5c1';
+import {mealPose} from './ronin-wildlife/family-motion.js?v=dd21c0949f';
+import {socialFrame} from './ronin-wildlife/social-motion.js?v=dd21c0949f';
+import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=dd21c0949f';
+import { observer } from './ronin-wildlife/stance.js?v=dd21c0949f';
+import { footSupport } from './ronin-wildlife/contact.js?v=dd21c0949f';
+import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=dd21c0949f';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -16,7 +16,7 @@ import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=2c8fe7f5c
 //   SwimMotor     paddling on the water surface with momentum (duck); walking out up a low bank; dabbling in place
 //   PounceMotor   a kookaburra's drop from a perch on to prey on the ground, steerable on the way down
 // Frame: x east, z south, y up; forward = (−sin yaw, −cos yaw).
-import {clearance} from './north-edge.js?v=2c8fe7f5c1';
+import {clearance} from './north-edge.js?v=dd21c0949f';
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 const V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), damp = (k, dt) => 1 - Math.exp(-k * dt);
@@ -220,59 +220,147 @@ function billHold(h,root,yaw) {
 }
 
 /* ------------------------------------------------------------------ branch contact: perch on top, or hang beneath */
+function gripSpace(a, env) {
+  return !a.ai && (a.species?.id==='cockatoo' || a.species?.id==='flyingfox') ? env.gripSpace : null;
+}
+
+// Foot positions describe the base of a perched bird but the top of a
+// hanging fox. Clip the step to the part where the two bodies share height,
+// then measure the closest horizontal approach along that part of the step.
+function openStep(from, to, kind, neighbours) {
+  if (!neighbours?.length) return true;
+  const bird = kind === 'top';
+  const dx=to.x-from.x, dy=to.y-from.y, dz=to.z-from.z, span=dx*dx+dz*dz;
+  for (const other of neighbours) {
+    const p=other.pos, perched=other.kind==='top';
+    const low=p.y-(perched ? 0 : .35)-(bird ? .32 : 0)-.012;
+    const high=p.y+(perched ? .32 : 0)+(bird ? 0 : .35)+.012;
+    if (Math.max(from.y,to.y)<low || Math.min(from.y,to.y)>high) continue;
+    const x=from.x-p.x, z=from.z-p.z;
+    const radius=(bird ? .135 : .1)+(perched ? .135 : .1);
+    const dot=x*dx+z*dz;
+    // Allow a crowded starting grip to be left without moving closer.
+    if (from.y>=low && from.y<=high && dot>=0 &&
+        (span>0 || (from.y-(low+high)*.5)*dy>=0)) continue;
+    let t=span ? -dot/span : 0;
+    if (dy) {
+      const entry=(low-from.y)/dy, exit=(high-from.y)/dy;
+      t=clamp(t,Math.max(0,Math.min(entry,exit)),Math.min(1,Math.max(entry,exit)));
+    } else t=clamp(t,0,1);
+    if ((x+t*dx)**2 + (z+t*dz)**2 < radius*radius) return false;
+  }
+  return true;
+}
+
+// Preview and animation share the exact same curve, including the short
+// pause while the cockatoo braces its bill on an ascending grip.
+function transferPose(out,from,to,t,kind,brace) {
+  const k=THREE.MathUtils.smoothstep(t,brace ? .24 : 0,1);
+  out.lerpVectors(from,to,k);
+  out.y+=Math.sin(Math.PI*t)*(brace ? .032*k : kind==='top' ? .35 : -.15);
+}
+
 export class BranchMotor {
-  constructor(cfg) { this.c = cfg; }
+  constructor(cfg) { this.c = cfg; this.step = new V(); this.prev = new V(); }
   update(a, dt, I, env) {
-    const s = a.site; if (!s) return 'ground';
+    const s = a.site; if (!s) { a.hop=null; return 'ground'; }
+    const kind=this.c.contact;
     // sidle along the branch (bounded), turn around with the stick pulled back
-    const lim = s.hollow ? 0.04 : 0.6;                                     // at a hollow, stay on the lip
-    a.along = clamp(a.along + I.x * this.c.sidle * dt * (Math.abs(Math.cos(a.yaw - s.yaw)) > 0.5 ? Math.sign(Math.cos(a.yaw - s.yaw)) : 1), -lim, lim);
-    const p = this.c.contact === 'top' ? s.top : s.bottom;
-    a.pos.set(p.x + s.dir.x * a.along, p.y + s.dir.y * a.along, p.z + s.dir.z * a.along);
+    if (!a.hop) {
+      const lim=s.hollow ? .04 : .6, facing=Math.cos(a.yaw-s.yaw);
+      const along=clamp(a.along+I.x*this.c.sidle*dt*(Math.abs(facing)>.5 ? Math.sign(facing) : 1),-lim,lim);
+      if (along!==a.along) {
+        const next=this.step.copy(s[kind]).addScaledVector(s.dir,along);
+        if (openStep(a.pos,next,kind,gripSpace(a,env)?.near(a))) a.along=along;
+      }
+      a.pos.copy(s[kind]).addScaledVector(s.dir,a.along);
+    }
     if (I.y < -0.75 && !a.turnLock) { a.faceYaw = wrap(a.faceYaw + Math.PI); a.turnLock = true; } if (I.y > -0.3) a.turnLock = false;
     a.yaw += wrap(a.faceYaw - a.yaw) * damp(5, dt);
     a.pitch = 0; a.roll = 0; a.speed = 0; a.vy = 0; a.flapping = false;
     if (a.hop) {                                                            // clambering between branches
-      const h = a.hop; h.t = Math.min(1, h.t + dt / h.dur);
-      const k = THREE.MathUtils.smoothstep(h.t,h.anchor ? .24 : 0,1);
-      a.pos.lerpVectors(h.from, h.to, k); a.pos.y += Math.sin(Math.PI * h.t) * (h.anchor ? .032*k : this.c.contact === 'top' ? 0.35 : -0.15);
-      if (h.t >= 1) { a.site = h.site; a.along = h.seat||0; a.faceYaw = h.site.yaw; a.hop = null; a.emit('grip'); }
+      const h=a.hop, t=clamp(h.t+(h.returning ? -dt : dt)/h.dur,0,1);
+      transferPose(this.step,h.from,h.to,t,kind,h.anchor);
+      // A new arrival can change the gap after takeoff. Retrace the arc
+      // instead of snapping to either branch or landing inside the newcomer.
+      const closed=env.branches.closed?.has(h.site.tree), near=gripSpace(a,env)?.near(a);
+      if ((!h.returning && closed) || !openStep(a.pos,this.step,kind,near)) {
+        if (!h.returning) h.returning=true;
+        else if (!closed && this.openArc(h.from,h.to,h.anchor,near,h.t)) h.returning=false;
+        else a.act('takeoff'); // Both directions filled. Release from here.
+        return null;
+      }
+      h.t=t;
+      a.pos.copy(this.step);
+      if (h.returning && t===0) a.hop=null;
+      if (t===1) {
+        this.previous=s.id; this.arrived=h.site;
+        a.site=h.site; a.along=h.seat||0; a.faceYaw=h.site.yaw; a.hop=null;
+        if (!a.ai && (a.species?.id==='cockatoo' || a.species?.id==='flyingfox')) a.emit('clambered');
+        a.emit('grip');
+      }
     }
     return null;
   }
-  // nearest other branch in the direction the animal is facing (same tree or a touching neighbour)
-  // how many branches are within reach of this site (cached per site, so the HUD can hide the button)
-  reach(a, env) {
-    const s = a.site; if (!s) return 0;
-    const parrot=a.species?.id==='cockatoo';
-    if (this._rs === s.id && (!parrot || this._along===a.along && this._yaw===a.yaw)) return this._rn;
-    this._along=a.along;
-    this._yaw=a.yaw;
-    const kind = this.c.contact, here = kind === 'top' ? s.top : s.bottom; let n = 0;
-    for (const ti of env.branches.treesNear(here.x, here.z, this.c.hop + 10)) {
-      const m = env.branches.local[env.trees[ti].t].length;
-      for (let i = 0; i < m; i++) { const o = env.branches.site(ti, i); if (!o || o.id === s.id || o.r < this.c.minR) continue;
-        const d = (kind === 'top' ? o.top : o.bottom).distanceTo(here); if (d <= this.c.hop && (d >= 0.35 || billPoint(a,o))) n++; }
+  // Cache only the static wood, including the full sidling range. Recheck
+  // the actual grip and moving neighbours for both the HUD and each press.
+  candidates(s,env) {
+    if (this.source===s && this.index===env.branches) return this.sites;
+    this.source=s; this.index=env.branches;
+    const sites=this.sites=[], kind=this.c.contact, here=s[kind];
+    for (const ti of env.branches.treesNear(here.x,here.z,this.c.hop+11)) {
+      const n=env.branches.local[env.trees[ti].t].length;
+      for (let i=0;i<n;i++) {
+        const o=env.branches.site(ti,i);
+        if (o && o.id!==s.id && o.r>=this.c.minR && o[kind].distanceTo(here)<=this.c.hop+.601) sites.push(o);
+      }
     }
-    this._rs = s.id; this._rn = n; return n;
+    return sites;
   }
-  clamber(a, env) {
-    const s = a.site, f = fwd(a.yaw + (a.lookYaw || 0)), here = a.pos, kind = this.c.contact;
-    let best = null, bs = 1e9;
-    for (const ti of env.branches.treesNear(here.x, here.z, this.c.hop + 10)) {
-      const n = env.branches.local[env.trees[ti].t].length;
-      for (let i = 0; i < n; i++) { const o = env.branches.site(ti, i); if (!o || o.id === s.id || o.r < this.c.minR) continue;
-        const p = kind === 'top' ? o.top : o.bottom, d = p.distanceTo(here); if (d > this.c.hop || d < 0.35 && !billPoint(a,o)) continue;
-        const dir = new V().subVectors(p, here).setY(0).normalize(), sc = d - dir.dot(f) * 1.5; if (sc < bs) { bs = sc; best = o; } }
+  openArc(from,to,brace,near,start=0) {
+    if (!near?.length) return true;
+    transferPose(this.prev,from,to,start,this.c.contact,brace);
+    for (let i=1;i<=16;i++) {
+      transferPose(this.step,from,to,start+(1-start)*i/16,this.c.contact,brace);
+      if (!openStep(this.prev,this.step,this.c.contact,near)) return false;
+      this.prev.copy(this.step);
     }
-    if (!best) return false;
-    a.hop = { from: a.pos.clone(), to: (kind === 'top' ? best.top : best.bottom).clone(), t: 0, dur: kind === 'top' ? 0.55 : 1.1, site: best };
-    const grip=billPoint(a,best);
+    return true;
+  }
+  reach(a,env,reserved) { return this.select(a,env,false,reserved); }
+  clamber(a,env) { return this.select(a,env,true)>0; }
+  select(a,env,commit,reserved) {
+    if (!a.site || a.site.hollow || a.hop) return 0;
+    const space=gripSpace(a,env), occupants=space?.near(a), here=a.pos, kind=this.c.contact;
+    // Nursery placement can query a potential extra occupant without
+    // mutating the live list or moving an animal to test the route.
+    const near=reserved ? [...(occupants||[]),reserved] : occupants;
+    const forward=commit && fwd(a.yaw+(a.lookYaw||0));
+    let count=0, best=null, grip=null, score=Infinity;
+    for (const site of this.candidates(a.site,env)) {
+      if (env.branches.closed?.has(site.tree)) continue;
+      const p=site[kind], d=p.distanceTo(here);
+      if (d>this.c.hop) continue;
+      // The bill reaches .28 m and can slide .49 m along the new branch.
+      // Skip projecting the bill onto distant wood on every HUD refresh.
+      const bill=d<.83 ? billPoint(a,site) : null;
+      if ((d<.35 && !bill) || !this.openArc(here,bill?.point||p,bill,near)) continue;
+      count++;
+      if (!commit) continue;
+      const dir=this.step.subVectors(p,here).setY(0).normalize();
+      const facing=dir.dot(forward);
+      const reverse=a.site===this.arrived && site.id===this.previous && Math.abs(a.lookYaw||0)<.35;
+      const cost=d-facing*1.5+(reverse ? 3.25 : 0);
+      if (cost<score) { score=cost; best=site; grip=bill; }
+    }
+    if (!commit || !best) return count;
+    a.hop = { from: here.clone(), to: best[kind].clone(), t: 0, dur: kind === 'top' ? 0.55 : 1.1, site: best };
     if (grip) {
       const target=new V();
       Object.assign(a.hop,{to:grip.point,seat:grip.seat,target,anchor:{target,weight:0}});
     }
-    return true;
+    space?.react?.(a,a.hop);
+    return count;
   }
 }
 
@@ -633,6 +721,9 @@ export class Animal {
     }
     if (id === 'pullup' && this.state === 'pounce') { this.pounce = null; this.state = 'fly'; this.speed = Math.max(4.5, this.speed * 0.5); this.vy = 2.5; this.boost = 0.5; this.flare = 0; this.emit('pullup'); return true; }
     if (id === 'takeoff') {
+      // A release during a transfer starts flight at the current position.
+      // Discard the old grip so it cannot resume on a later landing.
+      if (this.state==='perch' || this.state==='hang') this.hop=null;
       if (this.state === 'swim') {                                          // a dabbler springs straight up off the water
         const T = sp.flight.takeoff; this.state = 'fly'; this.speed = T.v; this.vy = T.vy; this.boost = T.boost; this.pitch = 0.5; this.yaw += this.lookYaw || 0; this.site = null; this.feedT = 0; this.emit('takeoff'); this.emit('waterTakeoff'); this.emit('splash'); return true;
       }
@@ -789,7 +880,7 @@ export class Animal {
     const wing = this.flight.wing?.active ? this.flight.wing : null;
     const gift=this.gift && mealPose(this,dt);
     const social = this.socialCue && !firstPerson && !gift ? socialFrame(this) : null;
-    const gazeTarget = gift ? gift.look : social ? social.look : this.lookYaw || (firstPerson || this.feedAnim ? 0 : observer(this));
+    const gazeTarget = gift ? gift.look : social ? social.look : this.lookYaw || (firstPerson || this.feedAnim ? 0 : this.env.gripSpace?.glance?.(this) || observer(this));
     this.gaze = (this.gaze||0)+(gazeTarget-(this.gaze||0))*(1-Math.exp(-7*dt));
     const gaze=this.gaze;
     m.root.position.copy(this.pos);

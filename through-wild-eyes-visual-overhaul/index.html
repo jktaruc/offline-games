@@ -747,7 +747,8 @@ body.nightFlight #obj.river #prompt:empty{display:none}
 #topR #bVision.birdSight .icon{color:#aef3e5}
 #topR #bVision.birdSight.on{color:#1b1b38;background:linear-gradient(135deg,#d6bfff,#94efe5);border-color:#f8f6ff}
 #topR #bVision.birdSight.on .icon{color:inherit}
-#topR #bVision.birdSight.on span{font-size:11px;white-space:nowrap}
+#topR #bVision.foxSight.on{background:linear-gradient(140deg,#d7ecff,#94b1e0);border-color:#e4f5ff;color:#102141}
+#topR #bVision.foxSight.on span,#topR #bVision.birdSight.on span{font-size:11px;white-space:nowrap}
 #tVisionKey{font-size:calc(12px * var(--ts,1));line-height:1.3;color:#dfd5ff;max-width:26em;text-wrap:balance;margin:0 auto 5px}
 #topR #bAuto.on{background:var(--acc);color:#1d2a12}
 #topR #bAuto{padding-inline:6px}
@@ -765,6 +766,16 @@ body.nightFlight #obj.river #prompt:empty{display:none}
 #acts #bCall:not([aria-label=Call]):not([aria-label=Screech]) .icon{display:none}
 #acts #bCall:is([aria-label=Warn],[aria-label=Warned]){background:#86351e;color:#fff7d4;border:2px solid #ffbe7a}
 #acts #bAlt{background:linear-gradient(#28474afa,#0f282be8);border-color:#e5f2de9e}
+/* Keep the centre clear when a companion leans or swings past. Retain a
+   fixed thumb target throughout a transfer, including in mirrored mode. */
+#acts.onBranch #bAlt{width:58px;height:58px;bottom:105px;right:5px;padding:2px;font-size:12px;background:#122e38cd}
+body.lefty #acts.onBranch #bAlt{left:5px}
+@media (min-width:370px){
+ #acts.onBranch #bCall{bottom:99px;right:77px}
+ body.lefty #acts.onBranch #bCall{left:77px}
+ body #acts.onBranch #bSense{bottom:98px;right:143px}
+ body.lefty #acts.onBranch #bSense{left:143px}
+}
 #acts #bLand{background:linear-gradient(#fffced,#e3eacd);border-color:#fffde2}
 #acts>button:not(.dim):active,#acts>button.held{box-shadow:0 0 0 3px #fff5c675,inset 0 4px 8px #0003;filter:brightness(1.12)}
 #stickNub{background:radial-gradient(circle at 40% 30%,white,#e6ead8 80%);border:2px solid #fff}
@@ -1008,6 +1019,7 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
     <label for="qIntensity">Survival intensity</label><select id="qIntensity"><option value="relaxed">Relaxed</option><option value="normal">Normal</option><option value="challenging">Challenging</option><option value="realistic">Realistic (slow clock)</option></select>
   </div>
   <h3>Controls &amp; accessibility</h3>
+  <p class="small" id="foxGuide" hidden>Tap <b>Vision</b> or press <b>G</b> to compare views. Grey-headed flying foxes use sight and smell to find food at night. We use silver edges to suggest their low-light vision. Warm wisps represent scent. Tap <b>Sniff</b> to follow blossoms.</p>
   <p class="small" id="uvGuide">Tap <b>Vision</b> or press <b>G</b> to compare views. Cockatoos have four types of colour receptors, including one sensitive to ultraviolet light. We use violet and turquoise to imagine UV patterns on feathers and leaves. Gold helps you find edible seeds and gum nuts.</p>
   <div class="set">
     <label for="qSteer">Steering sensitivity</label><input type="range" id="qSteer" min=".65" max="1.45" step=".05">
@@ -1055,7 +1067,7 @@ body.noui #galleryName,.nightEnd #galleryName{display:none}
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='2c8fe7f5c1'; var $=function(i){return document.getElementById(i)};
+  var BUILD='dd21c0949f'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   // Choose the store and suppress ordinary URL actions before loading the engine.

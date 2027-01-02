@@ -1,7 +1,7 @@
 // Wild Skies. All distances are in park metres and winds are velocities
 // towards +x (east) and +z (south). Strengths are tuned for this game.
-import {TREE_H,CROWN_R} from './movement.js?v=2c8fe7f5c1';
-import {manual,supported} from './wild-memory.js?v=2c8fe7f5c1';
+import {TREE_H,CROWN_R} from './movement.js?v=dd21c0949f';
+import {manual,supported} from './wild-memory.js?v=dd21c0949f';
 
 // Open centres surveyed against this park's terrain and crowns. Keep them
 // fixed so returning animals can learn a crossing, even as food changes.

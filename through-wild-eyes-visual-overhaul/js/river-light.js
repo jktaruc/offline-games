@@ -3,6 +3,8 @@
 // still writes depth, and small travelling waves break up the silhouette.
 import { Frustum, Sphere, Matrix4, Group, Mesh, ShaderMaterial, DoubleSide } from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
+import {foxSight} from './fox-light.js?v=dd21c0949f';
+
 export class RiverLight {
   constructor(g) {
     this.g=g;
@@ -15,7 +17,7 @@ export class RiverLight {
     g.scene.add(this.image);
     this.material=new ShaderMaterial({
       transparent:true,depthWrite:false,side:DoubleSide,toneMapped:false,
-      uniforms:{level:{value:g.env.waterLevel},time:{value:0},weight:{value:1}},
+      uniforms:{foxSight,level:{value:g.env.waterLevel},time:{value:0},weight:{value:1}},
       vertexShader:`
         uniform float level, time;
         varying vec2 surface;
@@ -31,7 +33,7 @@ export class RiverLight {
           gl_Position=projectionMatrix*viewMatrix*vec4(q.x,level+.001,q.y,1.);
         }`,
       fragmentShader:`
-        uniform float time,weight;
+        uniform float time,weight,foxSight;
         varying vec2 surface;
         varying float height;
         void main(){
@@ -46,6 +48,8 @@ export class RiverLight {
           float light=mix(.28,smoothstep(-.28,1.59,crest+.74*crossWave),sharp);
           gl_FragColor=vec4(mix(vec3(.003,.009,.024),vec3(.033,.076,.104),light),
                             weight*(.4-.23*light));
+          gl_FragColor.rgb+=vec3(.10,.16,.23)*light*light*foxSight;
+          gl_FragColor.a*=1.+.32*foxSight;
           #include <colorspace_fragment>
         }`
     });

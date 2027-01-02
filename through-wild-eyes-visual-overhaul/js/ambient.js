@@ -1,4 +1,5 @@
-import { bearingPan } from './sound.js?v=2c8fe7f5c1';
+import {foxSight} from './fox-light.js?v=dd21c0949f';
+import { bearingPan } from './sound.js?v=dd21c0949f';
 // Ambient wildlife at reduced fidelity.
 //   Camp: grey-headed flying-foxes hanging from real branch undersides in the riverside camp (one instanced mesh).
 //         At dusk and at night part of the colony streams out over the park (instanced flapping silhouettes).
@@ -7,11 +8,11 @@ import { bearingPan } from './sound.js?v=2c8fe7f5c1';
 //          (utility.js: needs, personality, threats, weather); stories steer the whole flock with modes (forage, follow,
 //          roost). They update less often when far from the camera and are hidden beyond 250 m.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=2c8fe7f5c1';
-import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=2c8fe7f5c1';
-import { flockTick } from './perf.js?v=2c8fe7f5c1';
+import { Animal } from './movement.js?v=dd21c0949f';
+import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=dd21c0949f';
+import { flockTick } from './perf.js?v=dd21c0949f';
 
-import { campLayout, roostDetail } from './ronin-wildlife/roost.js?v=2c8fe7f5c1';
+import { campLayout, roostDetail } from './ronin-wildlife/roost.js?v=dd21c0949f';
 
 export const CAMP = { x: 372, z: -472, r: 80 };       // riverside camp, north-east corner of the park (approximate centre)
 
@@ -69,9 +70,21 @@ export class Camp {
     }
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); fg.computeVertexNormals();
     const fm = new THREE.MeshBasicMaterial({ color: 0x15110f, side: THREE.DoubleSide }); this.uT = { value: 0 };
-    fm.onBeforeCompile = sh => { sh.uniforms.uT = this.uT; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n float ph = instanceMatrix[3][0] * 0.37 + instanceMatrix[3][2] * 0.21; float span = abs(position.x); float beat = uT*17.0+ph; float tip = smoothstep(.18,.5,span); transformed.y += sin(beat-tip*.54)*span*.68; transformed.z -= tip*.055*max(0.,cos(beat));'); };
-    fm.customProgramCacheKey = () => 'twe-flock';
+    // The cool edge moves with the tip of each departing wing.
+    fm.onBeforeCompile = shader => {
+      shader.uniforms.uT=this.uT;
+      shader.uniforms.foxSight=foxSight;
+      shader.vertexShader='uniform float uT; varying float tipLight;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>', `#include <begin_vertex>
+        float ph=instanceMatrix[3][0]*.37+instanceMatrix[3][2]*.21;
+        float span=abs(position.x), beat=uT*17.+ph, tip=smoothstep(.18,.5,span);
+        tipLight=tip*(.68+.32*sin(beat));
+        transformed.y+=sin(beat-tip*.54)*span*.68;
+        transformed.z-=tip*.055*max(0.,cos(beat));`);
+      shader.fragmentShader='uniform float foxSight; varying float tipLight;\n'+shader.fragmentShader.replace(
+        '#include <opaque_fragment>', 'outgoingLight+=foxSight*vec3(.056,.091,.134)*tipLight;\n#include <opaque_fragment>');
+    };
+    fm.customProgramCacheKey = () => 'twe-flock-rim';
     this.flyM = new THREE.InstancedMesh(fg, fm, 120); this.flyM.frustumCulled = false; this.flyM.count = 0; scene.add(this.flyM);
     this.fly = Array.from({ length: 120 }, () => ({ on: false, p: new THREE.Vector3(), d: new THREE.Vector3(), yaw: 0, sp: 7, alt: 40 }));
     this.transform={m:new THREE.Matrix4(),q:new THREE.Quaternion(),e:new THREE.Euler(),sc:new THREE.Vector3(1.6,1.6,1.6)};

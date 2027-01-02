@@ -1,6 +1,6 @@
 // The north-bank extension stops at Victoria Road. The road ends at
 // O'Connell Street. Keep the original park and the roost to its west open.
-import data from './north-data.js?v=2c8fe7f5c1';
+import data from './north-data.js?v=dd21c0949f';
 // The data describes the centre stripe. The road surface is 16.8 m wide.
 // Allow for the gradient of its centre line and a spread wing at the junction.
 const west=data.border[0][0]-1, kerb=8.55;

@@ -12,9 +12,15 @@ Tap the picture for speed, pause and ten-second replay. **Take control** ends th
 
 Tap **Vision** or press **G** in an adventure, in Free Roam or during a documentary. For a close look at a cockatoo, pause **Familiar voices** and switch between the two views. The film stays paused. **UV on** means Cockatoo Vision is active. The view fades over about 0.4 seconds. Reduced motion makes the change immediate.
 
-Violet and turquoise suggest UV patterns on feathers and leaves. Gold helps you pick out edible seeds and gum nuts against the grass. Nearby glints follow the remaining food and disappear during staged close-ups. **Look** still identifies food. Each animal remembers its own setting. The flying fox keeps its low-light view and **Sniff**.
+Violet and turquoise suggest UV patterns on feathers and leaves. Gold helps you pick out edible seeds and gum nuts against the grass. Nearby glints follow the remaining food and disappear during staged close-ups. **Look** still identifies food. Each animal remembers its own setting. Switch to the flying fox and choose **Vision**. With **Fox view** active, follow the silver edges of the branches, the sweep of a passing wing and the ripples below you. Look away from the city lights and give your eyes a moment to adjust. Tap **Sniff** to follow the scent of blossoms. Nearby flowering gums give off warm wisps that drift with the breeze. Reduced motion holds the wisps still.
+
+Grey-headed flying foxes [use both sight and smell](https://environment.nsw.gov.au/resources/threatenedspecies/08506tsdsflyingfox.pdf) to navigate and find food. The blue and silver palette illustrates low-light vision. The warm glow is a visual cue for scent.
 
 [Carvalho et al. (2011)](https://doi.org/10.1098/rspb.2010.1100) describe UV sensitivity in parrots and cockatoos. The game uses invented markings and visible colours to illustrate this sense on a screen. The patterns are artistic interpretations and the gold is a gameplay aid.
+
+## Moving between branches
+
+**Hop across** and **Climb across** look for a clear route and a free place for your feet. Two animals can share a branch if there is room. The control disappears during a crossing and when all routes are blocked. Look back to favour the branch you came from. When another animal arrives mid-move you can see your animal turn back, or take off if both ends are blocked. Only completed crossings count.
 
 ## What can I do here?
 

@@ -1,5 +1,5 @@
 {
- "build": "2c8fe7f5c1",
+ "build": "dd21c0949f",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -26,7 +26,10 @@
   "js/film-scenes.js",
   "js/fox-dialogue.js",
   "js/fox-life.js",
+  "js/fox-light.js",
+  "js/fox-scent.js",
   "js/game.js",
+  "js/grip-space.js",
   "js/habitat-contact.js",
   "js/high-view.js",
   "js/hud.js",
