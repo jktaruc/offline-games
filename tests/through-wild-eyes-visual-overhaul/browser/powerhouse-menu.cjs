@@ -43,16 +43,28 @@ async function check() {
     await p.goto(base+'?q=low',{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>window.TWE?.tReady || window.TWE?.failed,null,{polling:200});
     assert.equal(await p.evaluate(()=>!!TWE.failed),false);
+    assert.match(await p.innerText('#ldRiver'), /pollen.*Mum/);
+    assert.match(await p.innerText('#ldFeather'), /Pip.*home/);
     for(const viewport of [{width:844,height:390},{width:390,height:844}]){
       await p.setViewportSize(viewport);
       await tap('#ldFree');
+      assert.match(await p.innerText('#ldFreeHelp'), /no finish line/);
+      assert.ok(await p.isVisible('#ldFreeHelp'));
+      assert.ok(!await p.isVisible('#ldTourHelp'));
+      if(process.env.TWE_SHOTS) await p.screenshot({path:process.env.TWE_SHOTS+'/choose-'+viewport.width+'.png'});
       assert.ok(await p.evaluate(()=>document.getElementById('loader').scrollWidth<=innerWidth+1));
       await tap('#ldTour');
       assert.ok(await p.isVisible('#ldTourHelp'));
+      assert.match(await p.innerText('#ldTourHelp'), /plays automatically/);
+      assert.ok(!await p.isVisible('#ldFreeHelp'));
     }
     // A highlighted documentary selector must never hijack an adventure.
     await tap('#ldFeather');
     await sample('pip');
+    assert.equal(await p.innerText('#objHead'),'Meet Pip');
+    assert.match(await p.innerText('#objText'), /Pip.*home/);
+    assert.equal(await p.getAttribute('#goalProgress','aria-valuenow'),'1');
+    assert.match(await p.innerText('#obj #prompt'),/Share.*gumnut.*Keep/);
     assert.equal(await p.evaluate(()=>__twe.feather.step),'play');
     await current('mFeather');
     await p.evaluate(()=>{window.firstStory=__twe.story;});
@@ -65,17 +77,29 @@ async function check() {
     await current('mLab');
     await tap('#mRiver');
     await sample('night');
+    assert.equal(await p.innerText('#objHead'),'Leave the colony');
+    assert.match(await p.innerText('#objText'),/pollen.*Mum/);
+    assert.equal(await p.innerText('#obj #prompt'),'Hold Let go to fly');
+    assert.equal(await p.innerText('#goalFeedback'),'');
     assert.equal(await p.evaluate(()=>__twe.dusk.step),'leave');
     assert.doesNotMatch(await p.locator('body').innerText(),/Flight Lab: fly through/);
     await p.keyboard.down('Space');
     await p.evaluate(()=>{for(let i=0;i<15;i++)__twe.advance(1/30);});
     await p.keyboard.up('Space');
+    await p.evaluate(()=>__twe.hud.update(.2));
+    assert.equal(await p.getAttribute('#goalProgress','aria-valuenow'),'2');
+    assert.equal(await p.innerText('#objHead'),'Find the flowers');
+    assert.match(await p.innerText('#goalFeedback'), /✓/);
+    assert.equal(await p.innerText('#obj #prompt'),'Tap Sniff');
     await current('mRiver');
     await tap('#mRiver');
     assert.equal(await p.evaluate(()=>__twe.animal.state),'fly');
     await current('mRiver');
     await tap('#mFree');
     await sample('free');
+    assert.ok(!await p.isVisible('#goalProgress'));
+    assert.equal(await p.textContent('#goalFeedback'),'');
+    assert.equal(await p.locator('#obj #prompt').count(),0);
     assert.equal(await p.evaluate(()=>__twe.mode),'free');
     assert.ok(!await p.isVisible('#fps'));
     assert.deepEqual(errors,[]);

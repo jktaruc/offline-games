@@ -15,8 +15,8 @@
 // Flowering moves (Phase 5): some gums start dormant and come into flower later; a storm or the end of a tree's
 // flowering strips one (ecology.js decides when).
 // Which trees flower, and how much a feed restores, are gameplay choices (documented in WILDLIFE_SIMULATION.md).
-import { edibleMaterial } from './cockatoo-uv.js?v=4830a810e6';
-import { foodView } from './high-view.js?v=4830a810e6';
+import { edibleMaterial } from './cockatoo-uv.js?v=962e692c3f';
+import { foodView } from './high-view.js?v=962e692c3f';
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 export const FOOD = {

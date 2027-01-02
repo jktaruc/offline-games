@@ -167,6 +167,9 @@ async function play(page) {
     log('Tap launch');
   }
   const input = await controls(page);
+  const headings = opt.feather
+    ? ['Meet Pip','Fly together','Find shelter','Look for clues','Listen for Pip','Rejoin Pip','Lead Pip home']
+    : ['Leave the colony','Find the flowers','Drink nectar','Spread pollen','Follow the river','Discover Powerhouse','Return to Mum'];
   const hud = page.locator('#obj:visible, #prompt.on, #summary.on, #bAuto.on, #toast.on, #nightSkip:visible');
   let stages = '', lastCue = '', lastAction = '', lastTap = -Infinity, called = false;
   while (seconds() < opt.timeout) {
@@ -186,7 +189,7 @@ async function play(page) {
       log('Saved one win',seconds(),screen);
       if(opt.replay){
         await page.locator('#sumAgain').tap();
-        await page.locator('#obj:visible').filter({hasText:/1\/7/}).waitFor();
+        await page.locator('#obj:visible').filter({hasText:'Meet Pip'}).waitFor();
         await capture('replay');
       }
       return;
@@ -209,7 +212,7 @@ async function play(page) {
       if (opt.replay) {
         await page.locator('#sumAgain').tap();
         log('Tap replay');
-        await page.locator('#obj:visible').filter({ hasText:/1\/7/ }).waitFor();
+        await page.locator('#obj:visible').filter({ hasText:'Leave the colony' }).waitFor();
         await capture('replay');
         if (errors.length) throw Error(errors.join('\n'));
       }
@@ -225,8 +228,9 @@ async function play(page) {
       }
       continue;
     }
-    const number = screen.match(/([1-7])\/7\b/)?.[1];
-    if (!number) continue;
+    const current = headings.findIndex(label => screen.includes(label));
+    if (current < 0) continue;
+    const number = String(current + 1);
     if (!stages.endsWith(number)) {
       stages += number;
       console.log(seconds().toFixed(1) + 's', screen);
@@ -240,7 +244,7 @@ async function play(page) {
         await page.locator('#menuX').tap();
       }
       if (number === '1' && opt.feather) await wait(1300);
-      if (number === '1' && screen.includes('A Night to Remember')) {
+      if (number === '1' && !opt.feather) {
         // Give WebGL time to composite the opening pair on a slow browser.
         // A pause to mute can span the short reply, so don't wait twice.
         if (!opt.mute) await page.locator('#kinSignal:visible').waitFor({ timeout: 30000 });
@@ -254,10 +258,10 @@ async function play(page) {
       }
     }
     if (opt.feather) {
-      const action=/Share \(E\)/.test(screen)?(opt.keep?'r':'e'):
+      const action=/Tap Share|Share the gumnut/.test(screen)?(opt.keep?'r':'e'):
         opt.far && number==='3' && /Pip vanished! Perch/.test(screen)?'f':
         /Tap Perch/.test(screen)?'e':/Tap Look/.test(screen)?'f':
-        /Tap Call|Lead home or/.test(screen)?'r':null;
+        /Tap Call|Tap Lead home|Lead home or/.test(screen)?'r':null;
       if(action && (action!==lastAction || seconds()-lastTap>5)) {
         await input.tap(action);
         lastTap=seconds();

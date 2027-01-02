@@ -1,7 +1,7 @@
-import { Story } from './story.js?v=4830a810e6';
-import { Dusk } from './dusk.js?v=4830a810e6';
-import { wildRecord, homeKey, closed, distance } from './wild-goals.js?v=4830a810e6';
-import { FeatherFriend, friendGrip } from './feather-friend.js?v=4830a810e6';
+import { Story } from './story.js?v=962e692c3f';
+import { Dusk } from './dusk.js?v=962e692c3f';
+import { wildRecord, homeKey, closed, distance } from './wild-goals.js?v=962e692c3f';
+import { FeatherFriend, friendGrip } from './feather-friend.js?v=962e692c3f';
 
 const steps=['play','explore','shelter','feather','answer','reunite','leadHome'];
 const titles=['Play with Pip','Fly together','Out of the rain','A pale feather','Two taps','Side by side','Lead Pip home'];
@@ -305,11 +305,11 @@ export class LostFeather {
   }
   objective(){
     switch(this.step){
-      case 'play':return this.shared===null?'Two taps. Pip tilts his head. Share the gumnut or keep it?':'Watch Pip answer with two taps.';
+      case 'play':return this.shared===null?'A storm is coming. Help your friend Pip get home safely.':'Watch Pip answer with two taps.';
       case 'explore':return 'Fly with Pip to the river. Guide can help you steer.';
-      case 'shelter':return this.far?'Pip vanished! Try the farther shelter.':'Pip vanished! Perch here or Look for the next shelter.';
-      case 'feather':return this.on(this.friend)?'Pip is here! Call and listen for two taps.':this.looked?'A pale feather points across the river.':'Something pale in the bark. Look, or find Pip by sight.';
-      case 'answer':return this.heard?'Two taps. That’s Pip!':this.pending?'Listen for two taps.':'Call and watch for two taps and a raised crest.';
+      case 'shelter':return this.far?'Pip vanished! Try the farther shelter.':'Pip vanished! Perch here or use Look to find another shelter.';
+      case 'feather':return this.on(this.friend)?'Pip is here! Call and listen for two taps.':this.looked?'A pale feather points across the river.':'Use Look to check the bark for a feather, or fly to Pip if you see him.';
+      case 'answer':return this.heard?'Two taps. That’s Pip!':this.pending?'Listen for two taps.':'Call and watch for Pip’s two taps.';
       case 'reunite':return !this.on(this.friend)?'Follow the reply. Perch beside Pip.':
         !this.actor.paired?'Wait for Pip to settle beside you.':
         this.timer?'Pip lifts his crest. Watch for two taps.':'Two taps again. Answer Pip.';
@@ -317,24 +317,27 @@ export class LostFeather {
       default:return '';
     }
   }
-  hint() {
+  hint(touch = false) {
     const a=this.g.animal,s=this.step;
+    const call=touch ? 'Tap Call' : 'Tap Call or press R';
     if(a.state==='approach')return 'Reaching for the branch…';
-    if(s==='play' && this.on(this.home))return this.shared===null?'Share (E) or Keep (R)':'';
+    if(s==='play' && this.on(this.home))return this.shared===null?(touch
+      ? 'Tap Share to give Pip the gumnut, or Keep it.'
+      : 'Share the gumnut (E) or keep it (R).'):'';
     // A player can spot and reach Pip without inspecting the feather.
     // At his tree, answer him instead of sending the player back upriver.
-    if(s==='feather' && this.on(this.friend))return this.pending || this.heard?'':'Tap Call or press R';
-    if(s==='feather' && this.on(this.refuge))return this.looked?'':'Tap Look or press F';
-    if(s==='answer')return this.pending || this.heard?'':'Tap Call or press R';
-    if(s==='reunite' && this.on(this.friend))return this.timer||!this.actor.paired?'':'Tap Call or press R';
-    if(s==='leadHome' && !this.invited)return 'Lead home or press R';
+    if(s==='feather' && this.on(this.friend))return this.pending || this.heard?'':call;
+    if(s==='feather' && this.on(this.refuge))return this.looked?'':(touch ? 'Tap Look' : 'Tap Look or press F');
+    if(s==='answer')return this.pending || this.heard?'':call;
+    if(s==='reunite' && this.on(this.friend))return this.timer||!this.actor.paired?'':call;
+    if(s==='leadHome' && !this.invited)return (touch ? 'Tap Lead home' : 'Lead home or press R');
     if(s==='leadHome' && this.on(this.home))return '';
-    if(a.state!=='fly')return 'Hold Take off or Space to fly';
-    if(this.landing())return 'Tap Perch or press E';
+    if(a.state!=='fly')return (touch ? 'Hold Take off to fly' : 'Hold Take off or Space to fly');
+    if(this.landing())return (touch ? 'Tap Perch' : 'Tap Perch or press E');
     if(this.assist)return 'Steer to take over';
-    if(this.lift==='Climb')return 'Hold Flap or Space and steer up';
+    if(this.lift==='Climb')return (touch ? 'Hold Flap and steer up' : 'Hold Flap or Space and steer up');
     if(this.lift==='Descend')return 'Release Flap and steer down';
-    return 'Release Flap or Space to glide';
+    return (touch ? 'Release Flap to glide' : 'Release Flap or Space to glide');
   }
   get callLabel() {return this.step==='play'?'Keep':this.step==='leadHome'&&!this.invited?'Lead home':'Call';}
   finish() {

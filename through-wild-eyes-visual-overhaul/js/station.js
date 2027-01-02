@@ -186,9 +186,9 @@ export function mountStation(ui, query) {
   cover.id = 'stationCover';
   const card = (id,animal,hook,minutes) => `<button id="st-${id}" class="stStory" data-start="${id}"><span class="portrait" aria-hidden="true"></span><span><small>${animal} · ~${minutes} min</small><b>${choices[id][1]}</b>${hook}<strong>Take flight →</strong></span></button>`;
   cover.innerHTML=`<h1>Through <em>Wild</em> Eyes</h1>
-    <p class="hook">Parramatta Park · ${single?'One young flying fox. A hundred voices.':'Two lives. One city. A different way home.'}</p>
-    <div class="stCards">${card('night','Grey-headed flying fox','Call to Mum, then hold Let go.','5')}${single?'':card('feather','Sulphur-crested cockatoo','Share or keep the gumnut, then take off.','2')}</div>
-    <p class="stInfo">Steer with the stick or arrows. Tap Guide for help. Hold Flap or Space to climb.</p>
+    <p class="hook">Parramatta Park · ${single?'One young flying fox. A hundred voices.':'Choose an adventure and help your animal get home.'}</p>
+    <div class="stCards">${card('night','Grey-headed flying fox','Carry pollen between two gum trees, then fly home to Mum.','5')}${single?'':card('feather','Sulphur-crested cockatoo','Find your friend Pip after the storm and lead him home.','2')}</div>
+    <p class="stInfo">Steer with the stick or arrow keys. Choose Guide for help flying.</p>
     <div class="row"><button class="btn" id="stAccess">Access &amp; sound</button><button class="btn" id="stFilm">Wildlife Documentaries</button><button class="btn" id="stStaff">${staff?'Staff':'Station info'}</button></div>
     <div class="stInfo"><span id="stQueue" role="status"></span> <button class="btn" id="stCancel" hidden>Cancel</button></div>`;
   $('loader').appendChild(cover);
@@ -321,7 +321,7 @@ export function mountStation(ui, query) {
       title='Finish this visit?';body='<p>The next visitor will start with a fresh story.</p>';
       actions=button('stResume','Keep playing',true)+button('stEnd','Finish');
     } else if(view==='film'){
-      title='Wildlife Documentaries';body='<p>Choose a film to start. Each runs for six minutes.</p>';
+      title='Wildlife Documentaries';body='<p>Choose a film and watch it play automatically. Each lasts six minutes.</p>';
       actions=button('stFilmFox',choices.filmFox[1]+'<small>Flying fox</small>',true)+(single?'':button('stFilmBird',choices.filmBird[1]+'<small>Cockatoo</small>'))+button('stResume','Back');
     } else if(view==='staff'){
       title='Station info';
@@ -435,9 +435,9 @@ export function mountStation(ui, query) {
     const moving=!panel && !finished && stationBusy(g,progress,now()-lastHuman,summary.classList.contains('reunion'));
     if(!moving && !panel && !finished && selected && !g?.tour && now()-clock.last>18000 && now()-lastHint>30000 && !a?.feedT){
       lastHint=now();
-      const cue=g?.feather?.hint() || g?.dusk?.hint();
-      if(cue)g.hud.toast(cue,3200);
-      else if(!g?.feather && !g?.dusk && a?.state!=='fly' && !g?.hud?.prompt)
+      // The objective already shows the next input. Keep the animal clear
+      // instead of repeating the same text over the centre of the scene.
+      if(!g?.feather && !g?.dusk && a?.state!=='fly' && !g?.hud?.prompt)
         g?.hud?.toast('Hold the gold button or Space to fly.',3200);
     }
     const state=clock.tick(now(),moving);

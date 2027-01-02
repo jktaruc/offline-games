@@ -1,9 +1,9 @@
-import {mealPose} from './ronin-wildlife/family-motion.js?v=4830a810e6';
-import {socialFrame} from './ronin-wildlife/social-motion.js?v=4830a810e6';
-import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=4830a810e6';
-import { observer } from './ronin-wildlife/stance.js?v=4830a810e6';
-import { footSupport } from './ronin-wildlife/contact.js?v=4830a810e6';
-import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=4830a810e6';
+import {mealPose} from './ronin-wildlife/family-motion.js?v=962e692c3f';
+import {socialFrame} from './ronin-wildlife/social-motion.js?v=962e692c3f';
+import { Wingbeat, flightStep } from './ronin-wildlife/flight.js?v=962e692c3f';
+import { observer } from './ronin-wildlife/stance.js?v=962e692c3f';
+import { footSupport } from './ronin-wildlife/contact.js?v=962e692c3f';
+import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=962e692c3f';
 // Shared movement components and the animal controller.
 //
 // Each motor owns one way of moving and reads its numbers from the species definition, so species differ in
@@ -16,7 +16,7 @@ import { barkSupport, branchStep } from './ronin-wildlife/contact.js?v=4830a810e
 //   SwimMotor     paddling on the water surface with momentum (duck); walking out up a low bank; dabbling in place
 //   PounceMotor   a kookaburra's drop from a perch on to prey on the ground, steerable on the way down
 // Frame: x east, z south, y up; forward = (−sin yaw, −cos yaw).
-import {clearance} from './north-edge.js?v=4830a810e6';
+import {clearance} from './north-edge.js?v=962e692c3f';
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 const V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), damp = (k, dt) => 1 - Math.exp(-k * dt);

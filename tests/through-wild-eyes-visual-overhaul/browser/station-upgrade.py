@@ -137,7 +137,7 @@ def run(b, server):
     guest.locator('[data-setting=mute]').tap()
     guest.locator('#stResume').tap()
     guest.locator('#st-feather').tap()
-    guest.locator('#objHead').filter(has_text='1/7').wait_for()
+    guest.locator('#objHead').filter(has_text='Meet Pip').wait_for()
     assert guest.evaluate('__twe.save.settings.audio.master') == 0
     print('Guest ready',flush=True)
     guest.locator('#bAuto').tap()
@@ -157,7 +157,7 @@ def run(b, server):
     p=tab()
     r=p.goto(url+'?q=low&mode=story&adventure=lostFeather&autostart=1',wait_until='domcontentloaded')
     assert r.from_service_worker
-    p.locator('#objHead').filter(has_text='5/7').wait_for()
+    p.locator('#objHead').filter(has_text='Listen for Pip').wait_for()
     state=p.evaluate("k=>JSON.parse(localStorage.getItem(k))",KEY)
     for species in seed['species']:
         assert state['species'][species]['wild']['story']==seed['species'][species]['wild']['story']

@@ -6,9 +6,14 @@ The two-story station is the living Visual Overhaul edition. Keep the frozen fly
 
 Open the [two-story station](../?exhibit=1) or [feature Night alone](../?exhibit=1&single=1). Allow the park to finish loading. Check the build and offline status in Station info. Reopen with the venue network disconnected before admitting visitors.
 
-**Suggested table prompt**
+**First visit**
 
-> Can you find Mum in a hundred voices? Tap Call and watch for her reply. Hold Let go to fly. Tap Guide if you want help steering.
+Give a new visitor five seconds with the picker and opening scene before offering help. Ask which animal they are, what they are trying to do and what they would press first. Repeat with sound muted. Watch for hesitation before explaining the controls.
+
+- **A Night to Remember** — Hold **Let go** to fly. Carry pollen between two flowering gums, follow the river to Powerhouse and find Mum back at camp. Wait for each meal to finish before flying on.
+- **The Lost Feather** — Choose **Share** or **Keep** for the gumnut. Fly together, shelter from the storm, recognise Pip’s two taps and lead him home.
+
+Each adventure has five marks above the objective. Gold shows the current milestone, mint shows completed ones. The heading and the next action change with the situation. Check that the visitor can tell when they have delivered pollen or found Pip. At the end, ask what made the trip matter. On a resumed visit the distance and time cover only the flight since returning.
 
 Allow about five minutes of play for Night and two minutes for Pip, plus time to choose and learn the controls. These are pilot estimates. Time first-time visitors before planning queue capacity.
 

@@ -1,6 +1,7 @@
 {
- "build": "4830a810e6",
+ "build": "962e692c3f",
  "files": [
+  "js/adventure-guide.js",
   "js/ambient.js",
   "js/autopilot.js",
   "js/bird-dialogue.js",
