@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PROJECT = 'through-wild-eyes-visual-overhaul'
 GAME = ROOT / PROJECT
 PARK = ROOT / 'parramatta-park-v3'
+MAP = ROOT / 'shared/ronin-parramatta'
 IMPORT = re.compile(r"""(['"])(\.{1,2}/[^\s'"]+?\.js)(?:\?v=[\w-]+)?\1""")
 STAMP = re.compile(r"var BUILD='[a-zA-Z0-9_-]+'")
 
@@ -17,6 +18,11 @@ STAMP = re.compile(r"var BUILD='[a-zA-Z0-9_-]+'")
 def build(out):
     manifest = json.loads((GAME / 'manifest.json').read_text())
     shared = manifest['shared']
+    # The district has one module identity across hosts. Its source bytes
+    # participate in this game's own build stamp and offline cache.
+    map_files = sorted(MAP.rglob('*.js'))
+    shared['code'] = [p for p in shared['code'] if not p.startswith('../shared/ronin-parramatta/')]
+    shared['code'] += ['../' + p.relative_to(ROOT).as_posix() for p in map_files]
     modules = sorted(p.relative_to(GAME).as_posix() for p in (GAME / 'js').rglob('*.js'))
     assets = [p for p in manifest['files'] if not p.endswith('.js')]
     if not set(manifest['files']).issubset(set(modules + assets)):
@@ -29,7 +35,7 @@ def build(out):
         def stamp(match):
             quote, spec = match.groups()
             dest = (path.parent / spec).resolve()
-            if dest.is_relative_to(PARK):
+            if dest.is_relative_to(PARK) or dest.is_relative_to(MAP):
                 if '../' + dest.relative_to(ROOT).as_posix() not in shared['code']:
                     raise ValueError('Shared module missing from cache list: ' + spec)
                 return match[0]
@@ -48,6 +54,8 @@ def build(out):
             raise ValueError('Unexpected asset')
         files[name] = (GAME / name).read_bytes()
     digest = hashlib.sha256(json.dumps(shared, sort_keys=True).encode())
+    for name in shared['code']:
+        digest.update(hashlib.sha256((GAME / name).read_bytes()).digest())
     for name, content in sorted(files.items()):
         digest.update(name.encode() + b'\0' + hashlib.sha256(content).digest())
     version = manifest['build'] = digest.hexdigest()[:10]
@@ -56,7 +64,7 @@ def build(out):
     sources = set(shared['code'] + shared['assets'] + ['../parramatta-park-v3/data/manifest.json',
                                                        '../parramatta-park-v3/data/park_v1.json'])
     paths = [(GAME / item).resolve() for item in sources]
-    if any(not p.is_relative_to(PARK) or not p.is_file() for p in paths):
+    if any(not (p.is_relative_to(PARK) or p.is_relative_to(MAP)) or not p.is_file() for p in paths):
         raise ValueError('Check the matching shared park snapshot')
     out.mkdir(parents=True, exist_ok=False)
     for name, content in files.items():

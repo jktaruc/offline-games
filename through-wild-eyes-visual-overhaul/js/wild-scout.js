@@ -1,10 +1,10 @@
-import {foodCost,nature} from './wild-character.js?v=7f26312366';
+import {foodCost,nature} from './wild-character.js?v=b5270038ba';
 // The existing scout flies each leg using its ordinary movement controller.
 // A search is transient. Reopening a save never consumes another portion.
-import { distance, inRange, usableFood } from './wild-goals.js?v=7f26312366';
-import { avoidLawn, forage, seasonalFood } from './wild-ecosystem.js?v=7f26312366';
-import { caution, memory, nodeKey, warn } from './wild-memory.js?v=7f26312366';
-import { family, manual } from './wild-family.js?v=7f26312366';
+import { distance, inRange, usableFood } from './wild-goals.js?v=b5270038ba';
+import { avoidLawn, forage, seasonalFood } from './wild-ecosystem.js?v=b5270038ba';
+import { caution, memory, nodeKey, warn } from './wild-memory.js?v=b5270038ba';
+import { family, manual } from './wild-family.js?v=b5270038ba';
 
 const resting = a => ['perch','hang','ground'].includes(a.state);
 const priority = job => job?.guide || job?.family ||

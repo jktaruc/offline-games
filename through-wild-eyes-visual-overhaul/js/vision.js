@@ -1,8 +1,8 @@
 // Two illustrative views of the same park. Material cues follow the animal,
 // foliage and food. The final screen pass leaves captions and controls alone.
-import {foxSight, NightMeter} from './fox-light.js?v=7f26312366';
-import {FoxScent} from './fox-scent.js?v=7f26312366';
-import { cockatooUV } from './cockatoo-uv.js?v=7f26312366';
+import {foxSight, NightMeter} from './fox-light.js?v=b5270038ba';
+import {FoxScent} from './fox-scent.js?v=b5270038ba';
+import { cockatooUV } from './cockatoo-uv.js?v=b5270038ba';
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 export const VISION = {

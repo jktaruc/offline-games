@@ -1,5 +1,5 @@
 {
- "build": "7f26312366",
+ "build": "b5270038ba",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -244,7 +244,27 @@
    "../parramatta-park-v3/js/sun.js",
    "../parramatta-park-v3/js/vegetation.js",
    "../parramatta-park-v3/js/vendor/three-bundle.min.js",
-   "../parramatta-park-v3/js/world.js"
+   "../parramatta-park-v3/js/world.js",
+   "../shared/ronin-parramatta/batch.js",
+   "../shared/ronin-parramatta/cathedral-square.js",
+   "../shared/ronin-parramatta/index.js",
+   "../shared/ronin-parramatta/light.js",
+   "../shared/ronin-parramatta/north-bank.js",
+   "../shared/ronin-parramatta/north-data.js",
+   "../shared/ronin-parramatta/north-edge.js",
+   "../shared/ronin-parramatta/park-light.js",
+   "../shared/ronin-parramatta/park-solids.js",
+   "../shared/ronin-parramatta/riverfront-data.js",
+   "../shared/ronin-parramatta/riverfront.js",
+   "../shared/ronin-parramatta/ronin-vegetation/field.js",
+   "../shared/ronin-parramatta/ronin-vegetation/foliage.js",
+   "../shared/ronin-parramatta/ronin-vegetation/grass.js",
+   "../shared/ronin-parramatta/ronin-vegetation/ground.js",
+   "../shared/ronin-parramatta/ronin-vegetation/understorey.js",
+   "../shared/ronin-parramatta/sites.js",
+   "../shared/ronin-parramatta/solid-space.js",
+   "../shared/ronin-parramatta/stadium.js",
+   "../shared/ronin-parramatta/woodland.js"
   ],
   "assets": [
    "../parramatta-park-v3/assets/tex/1k/asphalt_d.jpg",

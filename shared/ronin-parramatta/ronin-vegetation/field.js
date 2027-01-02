@@ -1,0 +1,190 @@
+// All coordinates are in metres. No world, character or camera globals.
+export const PRESETS = {
+  low: { simple: true, radius: 10, near: 4, density: 2.3, herbs: 0.12, debris: 0.66, wind: 0.34, card: 256 },
+  medium: { radius: 15, near: 7, density: 7.8, herbs: 0.41, debris: 3.2, wind: 0.7, card: 512 },
+  high: { radius: 20, near: 9, density: 10, herbs: 0.54, debris: 4.1, wind: 1, card: 512 },
+  ultra: { radius: 25, near: 12, density: 13, herbs: 0.64, debris: 4.8, wind: 1, card: 512 },
+};
+export const SPECIES = [
+  { name: 'Tall gum', crown: 5.1, radius: 0.45, leaf: 'sickle' },
+  { name: 'Gum', crown: 4.2, radius: 0.35, leaf: 'sickle' },
+  { name: 'Fig', crown: 8.4, radius: 1, leaf: 'oval' },
+  { name: 'Paperbark', crown: 4.1, radius: 0.35, leaf: 'narrow' },
+  { name: 'Spreading gum', crown: 6.2, radius: 0.6, leaf: 'sickle' },
+];
+export const clamp = (x) => Math.min(1, Math.max(0, x));
+export function random(seed) {
+  let n = seed | 0;
+  return () => (n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296;
+}
+function hash(i, j) {
+  let h = Math.imul(i, 374761393) + Math.imul(j, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+export function noise(x, z) {
+  const i = Math.floor(x),
+    j = Math.floor(z);
+  let u = x - i,
+    v = z - j;
+  u = u * u * (3 - 2 * u);
+  v = v * v * (3 - 2 * v);
+  return (
+    ((hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) +
+      (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v) /
+    4294967296
+  );
+}
+
+// Rasterise habitat once. Red is open ground, green is canopy shade.
+// Blue on open ground marks the river fringe, on closed ground a footpath.
+export function habitat({ x0, z0, width, height, land, block, paths, water, trees }) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const c = canvas.getContext('2d', { willReadFrequently: true });
+  c.translate(-x0, -z0);
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+  const draw = (p, col, w = 0) => {
+    if (!p?.length) return;
+    c.beginPath();
+    c.moveTo(...p[0]);
+    for (let n = 1; n < p.length; n++) c.lineTo(...p[n]);
+    if (w) {
+      c.strokeStyle = col;
+      c.lineWidth = w;
+      c.stroke();
+    } else {
+      c.closePath();
+      c.fillStyle = col;
+      c.fill();
+    }
+  };
+  c.fillStyle = '#000';
+  c.fillRect(x0, z0, width, height);
+  for (const ring of land) draw(ring, '#f00');
+  c.globalCompositeOperation = 'lighter';
+  for (const ring of water) draw(ring, '#00f', 14);
+  c.globalCompositeOperation = 'source-over';
+  for (const ring of [...block, ...water]) {
+    draw(ring, '#000');
+    draw(ring, '#000', 1.25);
+  }
+  for (const [points, w] of paths) draw(points, w <= 3 ? '#004' : '#000', w + 1.2);
+  // Keep the grass exclusion buffer as a worn verge, with a lighter
+  // centre following the actual mapped width. Leave broad roads alone.
+  for (const [points, w] of paths) if (w <= 3) draw(points, '#00f', w);
+  c.globalCompositeOperation = 'lighter';
+  // Small cached radial brush, also reused for the terrain contact map.
+  const brush = document.createElement('canvas');
+  brush.width = brush.height = 32;
+  const b = brush.getContext('2d'),
+    r = b.createRadialGradient(16, 16, 0, 16, 16, 16);
+  r.addColorStop(0, '#00ff00');
+  r.addColorStop(0.32, '#00ac00');
+  r.addColorStop(1, '#000000');
+  b.fillStyle = r;
+  b.fillRect(0, 0, 32, 32);
+  for (const tree of trees) {
+    const size = SPECIES[tree.t].crown * tree.s * 1.32;
+    c.drawImage(brush, tree.x - size, tree.z - size, 2 * size, 2 * size);
+  }
+  const data = c.getImageData(0, 0, width, height).data;
+  const ground = new Uint8Array(width * height * 2),
+    zones = new Uint8Array(width * height);
+  for (let k = 0; k < zones.length; k++) {
+    const open = data[4 * k], blue = data[4 * k + 2];
+    ground[2 * k] = data[4 * k + 1];
+    ground[2 * k + 1] = open < 215 ? Math.min(255 - open, blue) : 0;
+    zones[k] = open < 215 ? 0 : blue > 50 ? 2 : 1;
+  }
+  canvas.width = canvas.height = 1;
+  return { x0, z0, width, height, ground, zones };
+}
+
+// Sample the triangles actually rendered by a regular height grid. Bilinear
+// DEM heights alone leave floating debris on cut banks and coarse Low meshes.
+export function gridSampler(geometry) {
+  const p = geometry.attributes.position,
+    x0 = p.getX(0),
+    z0 = p.getZ(0),
+    step = p.getX(1) - x0;
+  let cols = 1;
+  while (cols < p.count && p.getZ(cols) === z0) cols++;
+  const rows = p.count / cols;
+  return (x, z) => {
+    const u = (x - x0) / step,
+      v = (z - z0) / step,
+      i = Math.floor(u),
+      j = Math.floor(v);
+    if (i < 0 || j < 0 || i >= cols - 1 || j >= rows - 1) return -Infinity;
+    const a = i + j * cols,
+      du = u - i,
+      dv = v - j;
+    return du + dv < 1
+      ? p.getY(a) * (1 - du - dv) + p.getY(a + 1) * du + p.getY(a + cols) * dv
+      : p.getY(a + cols + 1) * (du + dv - 1) + p.getY(a + cols) * (1 - du) + p.getY(a + 1) * (1 - dv);
+  };
+}
+
+export function sampleSite(field, x, z) {
+  const { map, height, water, mask } = field;
+  const i = Math.floor(x - map.x0),
+    j = Math.floor(z - map.z0);
+  if (i < 0 || j < 0 || i >= map.width || j >= map.height) return null;
+  const k = j * map.width + i,
+    zone = map.zones[k];
+  if (!zone) return null;
+  const y = height(x, z);
+  if (!(y > water + 0.055)) return null;
+  const s = mask?.(x, z);
+  if (s && Math.max(s[0], s[1]) > 0.24) return null;
+  const bank = zone === 2 || !!(s && s[2] > 0.22);
+  const shade = map.ground[2 * k] / 255;
+  const cover = 0.62 * noise(x * 0.42, z * 0.42) + 0.38 * noise(x * 0.13 + 1, z * 0.13);
+  return { x, y, z, bank, shade, cover };
+}
+
+// Independent streams keep the origins stable across detail levels.
+export const SIZE = 5;
+export function tile(field, p, i, j) {
+  const origin = hash(i, j);
+  const items = [];
+  function scatter(rate, salt, place) {
+    const r = random(origin ^ salt);
+    for (let k = 0; k < Math.ceil(rate * SIZE * SIZE); k++) {
+      const site = sampleSite(field, (i + r()) * SIZE, (j + r()) * SIZE);
+      // The candidate always consumes the same number of random values.
+      const u = r(),
+        v = r(),
+        rot = r() * Math.PI * 2,
+        lod = r();
+      if (site) place(site, u, v, rot, lod);
+    }
+  }
+  scatter(p.density, 3841, (s, u, v, rot, lod) => {
+    const { x, y, z, shade, bank, cover } = s;
+    if (u > clamp((cover - 0.08) * 2.2) * (1 - 0.42 * shade)) return;
+    const dry = noise(x * 0.23 + 17, z * 0.23) < 0.37 && !bank;
+    const clump = bank || cover > 0.48 || v < 0.35;
+    // Large swathes of sedge on damp ground, shorter patches between
+    // them. Follow the sampled cover field instead of a uniform border.
+    const stand = bank ? .24 + .39*cover*cover : clump ? .235 : .14;
+    const h = stand * (.64+.88*v) * (.84+.48*cover);
+    const layer = bank ? 'sedge' : clump ? 'tussock' : 'blade';
+    items.push({ x, y, z, rot, layer, h, w: h * (.85+.35*u), lod, shade, dry, cover });
+  });
+  scatter(p.herbs, 9104, (s, u, v, rot, lod) => {
+    if (!s.bank && (s.shade < 0.19 || u > s.shade * 1.28 || s.cover < 0.16)) return;
+    const h = (s.bank ? 0.56 : 0.46) * (0.6 + v * 0.87);
+    items.push({ ...s, layer: !p.simple && v > 0.81 ? 'shrub' : 'fern', rot, lod, h, w: h });
+  });
+  scatter(p.debris, 5810, (s, u, v, rot, lod) => {
+    if (s.shade < 0.1 || u > s.shade * 1.3) return;
+    const layer = p.simple ? 'litter' : v < 0.12 ? 'stick' : v < 0.2 ? 'stone' : 'litter';
+    const h = (0.5 + v * 0.68) * (layer === 'stone' ? 0.22 : layer === 'stick' ? 0.72 : 0.29);
+    items.push({ ...s, layer, h, w: h, rot, lod, dry: v < 0.56 });
+  });
+  return items;
+}

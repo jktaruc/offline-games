@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Parramatta · Ronin Lab</title>
+<link rel="icon" href="data:,">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#172828;color:#faf6eb;font:15px system-ui,sans-serif}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  header,footer{position:fixed;left:0;right:0;padding:clamp(16px,4vw,40px);pointer-events:none}
+  header{top:0;padding-top:max(20px,env(safe-area-inset-top));background:linear-gradient(#0c2022c9,transparent);text-shadow:0 1px 8px #102929}
+  header div{font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase}
+  h1{margin:5px 0 0;font:500 clamp(28px,5vw,52px)/1.1 Georgia,serif}
+  footer{bottom:0;background:linear-gradient(transparent,#091817cf 64%);padding-bottom:max(14px,env(safe-area-inset-bottom))}
+  form{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  select{color:#112e31;color-scheme:light;max-width:100%;min-height:46px;border:1px solid #ffffff47;border-radius:9px;padding:0 14px;background:#fffdf6;font:500 16px system-ui;pointer-events:auto}
+  small{display:block;font-size:11px;color:#edf1ed;line-height:1.6}
+  a{color:inherit;pointer-events:auto}
+  output{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#142d2e;border-radius:12px;padding:15px 22px;width:max-content;max-width:86%}
+  @media(max-width:450px){select{width:100%}}
+  @media(max-height:470px){header,footer{padding:10px 16px}h1{font-size:26px}form{margin-bottom:5px}}
+</style>
+<canvas aria-label="3D view of Parramatta"></canvas>
+<header><div>Ronin Lab &nbsp; / &nbsp; Parramatta</div><h1>Riverfront</h1></header>
+<output>Loading the map…</output>
+<footer>
+  <form>
+    <select aria-label="Landmark" id="place" disabled>
+      <option value="powerhouse">Powerhouse Parramatta</option>
+      <option value="stadium">CommBank Stadium</option>
+      <option value="cathedral">St Patrick’s Cathedral</option>
+      <option value="square">Prince Alfred Square</option>
+      <option value="ogh">Old Government House</option>
+      <option value="river">Parramatta River</option>
+    </select>
+    <select aria-label="Light" id="light" disabled>
+      <option value="morning">Morning</option><option value="midday">Midday</option>
+      <option value="golden" selected>Golden hour</option><option value="night">Night</option>
+    </select>
+  </form>
+  <small><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · Elevation and water © State of NSW (Spatial Services) · <a href="parramatta-park-v3/docs/GEOGRAPHIC_DATA_SOURCES.md">Sources</a></small>
+</footer>
+<script type="module">
+  import {loadParramatta} from './shared/ronin-parramatta/index.js';
+
+  const canvas = document.querySelector('canvas'), status = document.querySelector('output');
+  const place = document.querySelector('#place'), light = document.querySelector('#light');
+  const views = {
+    powerhouse: [1102, 86, 105, 1005, 32, 222],
+    stadium: [349, 159, 109, 466, 21, -156],
+    cathedral: [695, 68, -45, 782, 27, -141],
+    square: [934, 112, 27, 848, 13, -96],
+    ogh: [267, 34, 249, 220, 22, 236],
+    river: [330, 55, 122, 522, 10, 132]
+  };
+  async function start() {
+    const map = await loadParramatta({canvas, time:light.value, ui:{status: s => status.textContent = s}});
+    let frame;
+    function draw() {
+      const [x,y,z,tx,ty,tz] = views[place.value];
+      map.resize();
+      map.camera.position.set(x,y,z);
+      map.camera.lookAt(tx,ty,tz);
+      map.update(0);
+      // Allow WebKit to present the new view, then stop rendering while idle.
+      cancelAnimationFrame(frame);
+      let remaining = 4;
+      function present() {
+        map.render(0);
+        if (--remaining) frame = requestAnimationFrame(present);
+      }
+      present();
+      document.querySelector('h1').textContent = place.selectedOptions[0].textContent;
+    }
+    place.onchange = draw;
+    light.onchange = () => {map.setTime(light.value); draw()};
+    window.addEventListener('resize',draw);
+    window.addEventListener('pagehide', e => { if (!e.persisted) {cancelAnimationFrame(frame); map.dispose()} });
+    draw();
+    status.hidden = true;
+    place.disabled = light.disabled = false;
+  }
+  start().catch(error => {status.textContent = error.message});
+</script>
+</html>

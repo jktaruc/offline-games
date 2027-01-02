@@ -36,7 +36,7 @@ function leafCard(kind) {
 /* ---------------- wind (shared) ---------------- */
 // fade: optional (x, y, z, radius) — foliage within `radius` of that point dithers away (games use it to keep a perched animal visible). Off when radius = 0.
 export const wind = { time: { value: 0 }, strength: { value: 1 }, fade: { value: new THREE.Vector4(0, 0, 0, 0) } };
-function addWind(mat, amount, leaves) {
+function addWind(mat, amount, leaves, wind) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.wTime = wind.time; sh.uniforms.wStr = wind.strength;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float wTime, wStr;')
@@ -71,7 +71,7 @@ function addWind(mat, amount, leaves) {
 const TYPES = ['gum_tall', 'gum_med', 'fig', 'paperbark', 'gum_spread'];
 const NT = TYPES.length;
 export class Trees {
-  constructor(scene, renderer, gltfs, barkTex, data, H, preset) {
+  constructor(scene, renderer, gltfs, barkTex, data, H, preset, breeze = wind) {
     this.scene = scene; this.preset = preset; this.H = H;
     this.list = data.trees.map(([x, z, t, s, r]) => ({ x, z, t, s, r, y: H(x, z) - 0.15 }));
     this.colliders = this.list.map(o => ({ x: o.x, z: o.z, r: [0.45, 0.35, 1.0, 0.35, 0.6][o.t] * o.s }));
@@ -81,11 +81,11 @@ export class Trees {
     const isGum = t => t === 0 || t === 1 || t === 4;
     const barkMats = TYPES.map((_, t) => {
       const fig = t === 2, m = new THREE.MeshStandardMaterial({ map: fig ? barkTex.fig : barkTex.gum, normalMap: preset.normalMaps ? (fig ? barkTex.figN : barkTex.gumN) : null, color: fig ? 0x9c9890 : [0xf4efe4, 0xeee8da, 0, 0xc9c0b0, 0xe8e0d0][t], roughness: 0.9 });
-      addWind(m, 0.0009, false); return m;
+      addWind(m, 0.0009, false, breeze); return m;
     });
     const leafMats = TYPES.map((_, t) => {
       const m = new THREE.MeshStandardMaterial({ map: leafTex[leafKind[t]], alphaTest: 0.42, side: THREE.DoubleSide, roughness: t === 2 ? 0.55 : 0.82, color: isGum(t) ? 0xffffff : [0, 0, 0xd2d8c2, 0xc2c8aa][t], alphaToCoverage: preset.msaa });
-      addWind(m, 0.0016, true); return m;
+      addWind(m, 0.0016, true, breeze); return m;
     });
     this.meshes = [];         // [type][lod] -> {bark, leaves}
     const mk = (geo, mat, cap, cast) => { const m = new THREE.InstancedMesh(geo, mat, cap); m.count = 0; m.castShadow = cast; m.receiveShadow = preset.shadows >= 2048; m.frustumCulled = false; scene.add(m); return m; };
