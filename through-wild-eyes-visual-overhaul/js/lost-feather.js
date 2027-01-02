@@ -1,7 +1,7 @@
-import { Story } from './story.js?v=4c9ac3773d';
-import { Dusk } from './dusk.js?v=4c9ac3773d';
-import { wildRecord, homeKey, closed, distance } from './wild-goals.js?v=4c9ac3773d';
-import { FeatherFriend, friendGrip } from './feather-friend.js?v=4c9ac3773d';
+import { Story } from './story.js?v=3241e1914b';
+import { Dusk } from './dusk.js?v=3241e1914b';
+import { wildRecord, homeKey, closed, distance } from './wild-goals.js?v=3241e1914b';
+import { FeatherFriend, friendGrip } from './feather-friend.js?v=3241e1914b';
 
 const steps=['play','explore','shelter','feather','answer','reunite','leadHome'];
 const titles=['Play with Pip','Fly together','Out of the rain','A pale feather','Two taps','Side by side','Lead Pip home'];

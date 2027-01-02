@@ -1,13 +1,13 @@
 // A sighting of the other playable family is local to the current view.
 // Their live models, hunger, progress and reserved grips stay entirely separate.
-import { Follower } from './companions.js?v=4c9ac3773d';
-import { SPECIES } from './species.js?v=4c9ac3773d';
-import { closed, distance, inRange, supported } from './wild-goals.js?v=4c9ac3773d';
-import { manual } from './wild-memory.js?v=4c9ac3773d';
-import { disturbance } from './wild-scout.js?v=4c9ac3773d';
-import { SoloFlight } from './wild-solo-flight.js?v=4c9ac3773d';
-import { clearGesture } from './ronin-wildlife/family-motion.js?v=4c9ac3773d';
-import { clearSocialPose, socialPose } from './ronin-wildlife/social-motion.js?v=4c9ac3773d';
+import { Follower } from './companions.js?v=3241e1914b';
+import { SPECIES } from './species.js?v=3241e1914b';
+import { closed, distance, inRange, supported } from './wild-goals.js?v=3241e1914b';
+import { manual } from './wild-memory.js?v=3241e1914b';
+import { disturbance } from './wild-scout.js?v=3241e1914b';
+import { SoloFlight } from './wild-solo-flight.js?v=3241e1914b';
+import { clearGesture } from './ronin-wildlife/family-motion.js?v=3241e1914b';
+import { clearSocialPose, socialPose } from './ronin-wildlife/social-motion.js?v=3241e1914b';
 
 const empty=Object.freeze([]);
 function reservations(g) {

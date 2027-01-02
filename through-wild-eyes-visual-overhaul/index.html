@@ -757,6 +757,15 @@ body.nightFlight #obj.river #prompt:empty{display:none}
 @media(max-height:500px){#prompt{bottom:10px;max-width:38vw;font-size:12px}#stickBase:not(.on){transform:scale(.82)}#toast{top:10px;max-width:35vw}}
 #enableSound,#spoken{position:fixed;z-index:17;left:50%;transform:translateX(-50%);border-radius:18px;box-shadow:0 3px 12px #00151f55;touch-action:manipulation}
 #enableSound{top:43%;min-height:46px;padding:8px 20px}
+/* Keep both opening portraits visible while a direct launch waits for audio. */
+.nightFlight #enableSound{top:max(10px,env(safe-area-inset-top));max-width:155px;padding:6px 12px;font-size:14px}
+@media(orientation:portrait) and (max-width:840px){
+  .nightFlight #enableSound{left:auto;right:max(10px,env(safe-area-inset-right));transform:none;top:calc(max(10px,env(safe-area-inset-top)) + 103px);max-width:138px}
+}
+@media(orientation:landscape) and (max-width:700px){
+  .nightFlight #enableSound{max-width:22vw;padding:4px;font-size:12px}
+}
+.nightEnd #enableSound{display:none}
 #spoken{display:flex;align-items:center;gap:6px;bottom:calc(86px + env(safe-area-inset-bottom));width:max-content;max-width:min(520px,100vw - 424px);padding:5px 7px 5px 14px;line-height:1.35;background:#061b24ed;color:#fff5da;border:1px solid #c5ded73d;font-size:calc(15px * var(--ts,1))}
 #spoken button{font:inherit;color:var(--mint);min-width:44px;min-height:44px;background:#193c45;border:0;border-radius:12px;touch-action:manipulation}
 #spoken #replayLine{font-size:21px}
@@ -997,7 +1006,7 @@ body.nightFlight #obj.river #prompt:empty{display:none}
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='4c9ac3773d'; var $=function(i){return document.getElementById(i)};
+  var BUILD='3241e1914b'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   // Choose the store and suppress ordinary URL actions before loading the engine.
