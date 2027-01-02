@@ -102,6 +102,38 @@ async function run(){
     const night=await capture('night');
     assert.equal(night.active,'Flying-fox vision');assert.equal(night.filter,0);
     assert.ok(night.changed>.01);
+    assert.equal(await p.getAttribute('#bVision','aria-describedby'),'foxGuide');
+    // Controlled black/white fields let us distinguish the meter response
+    // from a different park, cloud pattern or time of day. Read the real GPU
+    // output in this test only. Gameplay never stalls to retrieve pixels.
+    const levels=await p.evaluate(async()=>{
+      const {DataTexture}=await import('../parramatta-park-v3/js/vendor/three-bundle.min.js');
+      const g=__twe,r=g.renderer,v=g.vision,m=v.meter;
+      const pixels=new Uint8Array([0,0,0,255]), out=new Uint8Array(4);
+      const field=new DataTexture(pixels,1,1);
+      const sample=(level,n=1)=>{
+        pixels.fill(level,0,3);
+        field.needsUpdate=true;
+        for(let i=0;i<n;i++)m.update(r,v.cam,field,.1);
+        r.readRenderTargetPixels(m.front,0,0,1,1,out);
+        return out[0];
+      };
+      m.reset();
+      const levels=[sample(0),sample(255),sample(255,14),sample(0),sample(0,23)];
+      field.dispose();m.reset();
+      return levels;
+    });
+    console.log('Exposure',levels);
+    const [dark,first,lit,shade,recovered]=levels;
+    assert.ok(dark<5 && first>10 && first<130 && lit>230);
+    assert.ok(shade<lit && shade>170 && recovered<70);
+    assert.ok(lit-shade<first-dark,'shadows open more slowly');
+    await p.keyboard.press('g');
+    const human=await capture('fox-restored');
+    assert.equal(human.active,'off');
+    assert.ok(human.changed<.005);
+    assert.ok(await p.evaluate(()=>!__twe.vision.scent.mesh.parent));
+    await tap('bVision');
     assert.deepEqual(await p.evaluate(()=>{
       const g=__twe;g.setSpecies('cockatoo');g.hud.update(.2);
       const s=JSON.parse(localStorage.getItem('twe-visual-overhaul-save')).settings;

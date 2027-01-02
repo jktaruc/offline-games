@@ -335,7 +335,7 @@ export function mountStation(ui, query) {
       title=watching?'Film paused':selected?'Flight paused':'Access & sound';
       const toggle=(key,label)=>`<label><input type="checkbox" data-setting="${key}" ${access[key]?'checked':''}>${label}</label>`;
       body=(watching?'<p>Tap the picture for playback controls, chapters and captions.</p>':selected?'<p>Use the stick or arrows to steer. Hold Flap or Space to climb. Tap Guide for help steering. You choose when to land and call.</p>':'')+
-        (ui.started && game()?.animal?.species?.id==='cockatoo' ? '<p>'+ $('uvGuide').innerHTML +'</p>' : '')+
+        (ui.started && game()?.animal ? '<p>'+ $(game().animal.species.id==='cockatoo' ? 'uvGuide' : 'foxGuide').innerHTML +'</p>' : '')+
         toggle('mute','Mute sound')+toggle('music','Music')+toggle('narrate','Narration')+toggle('subtitles','Subtitles')+toggle('reduced','Reduce motion')+toggle('lefty','Swap touch controls')+
         '<label>Text size<select id="stText" data-setting="textSize"><option value="normal">Normal</option><option value="large">Large</option><option value="larger">Larger</option></select></label>';
       if(selected) actions+=button('stExit','Finish visit')+button('stOperator','Station info');

@@ -1,6 +1,6 @@
-import { random } from './field.js?v=2c8fe7f5c1';
-import { texture, leaflet } from './foliage.js?v=2c8fe7f5c1';
-import { cockatooUV } from '../cockatoo-uv.js?v=2c8fe7f5c1';
+import { random } from './field.js?v=7f26312366';
+import { texture, leaflet } from './foliage.js?v=7f26312366';
+import { cockatooUV } from '../cockatoo-uv.js?v=7f26312366';
 
 // Seamless, fine-scale dry stems and leaf fragments. Modulate the existing
 // soils with this detail instead of replacing the park's terrain blend.

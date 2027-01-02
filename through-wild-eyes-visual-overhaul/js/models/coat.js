@@ -1,5 +1,6 @@
 import * as THREE from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { cockatooUV } from '../cockatoo-uv.js?v=2c8fe7f5c1';
+import {foxSight} from '../fox-light.js?v=7f26312366';
+import { cockatooUV } from '../cockatoo-uv.js?v=7f26312366';
 // Wildlife UVs are authored in pixels on the original 1254 square atlas.
 // Ship a 1024 square WebP for mipmapping on WebGL 1. A failed texture must
 // never interrupt a flight. The vertex colours double as a fallback palette.
@@ -12,7 +13,7 @@ function animalMaterial(scene) {
   const flat = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
   flat.needsUpdate = true;
   const uniforms = {
-    cockatooUV,
+    cockatooUV, foxSight,
     atlas: { value: flat },
     ready: { value: 0 },
     furDrift: { value: 0 },
@@ -110,7 +111,7 @@ function animalMaterial(scene) {
     fragmentShader: `
     varying vec3 n,v,paint,info,crown,localPoint;
     varying vec2 coord;
-    uniform float skyPhase,ready,directLight,rainFilm,pin,moonRim,cockatooUV;
+    uniform float skyPhase,ready,directLight,rainFilm,pin,moonRim,cockatooUV,foxSight;
     uniform vec3 sunDirection;
     uniform sampler2D atlas;
     // A small, stable colour variation along a hair or a feather barb.
@@ -511,6 +512,15 @@ function animalMaterial(scene) {
           float strength=cockatooUV*(kind>.28 && kind<.4 && !gl_FrontFacing ? .38 : 1.);
           result*=mix(vec3(1.),plumeTint(kind,P,mm),strength);
         }
+      }
+      // Catch the sky on the curve of the mantle and on turning wing
+      // membranes. These are depth-tested surfaces, including nearby
+      // sleepers. The bright edge moves with the wing, never the camera HUD.
+      if(foxSight>0. && kind>.5 && kind<3.2){
+        float membrane=step(1.5,kind)*(1.-step(2.5,kind));
+        float wing=membrane*smoothstep(.10,.42,abs(P.x));
+        float rim=edge*(.32+.68*sky);
+        result+=vec3(.48,.71,1.)*foxSight*(.006+.046*rim+.035*wing*(.3+sky));
       }
       gl_FragColor=vec4(result,1.);
       #include <colorspace_fragment>

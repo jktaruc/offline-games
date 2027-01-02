@@ -1,25 +1,25 @@
-import {drawDistrict} from './north-edge.js?v=2c8fe7f5c1';
-import {outlooks} from './north-bank.js?v=2c8fe7f5c1';
-import {parkCard,parkStatus} from './wild-park-ui.js?v=2c8fe7f5c1';
-import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=2c8fe7f5c1';
-import { drawLead } from './wild-lead.js?v=2c8fe7f5c1';
-import { markerLabel } from './wild-landing.js?v=2c8fe7f5c1';
-import { chapterLabel } from './wild-family.js?v=2c8fe7f5c1';
-import { renderGuide, renderLife } from './wild-menu.js?v=2c8fe7f5c1';
+import {drawDistrict} from './north-edge.js?v=7f26312366';
+import {outlooks} from './north-bank.js?v=7f26312366';
+import {parkCard,parkStatus} from './wild-park-ui.js?v=7f26312366';
+import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=7f26312366';
+import { drawLead } from './wild-lead.js?v=7f26312366';
+import { markerLabel } from './wild-landing.js?v=7f26312366';
+import { chapterLabel } from './wild-family.js?v=7f26312366';
+import { renderGuide, renderLife } from './wild-menu.js?v=7f26312366';
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES, PLAYABLE } from './species.js?v=2c8fe7f5c1';
-import { CAMP } from './ambient.js?v=2c8fe7f5c1';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=2c8fe7f5c1';
-import { SENSE } from './senses.js?v=2c8fe7f5c1';
-import { VISION } from './vision.js?v=2c8fe7f5c1';
-import { AUTOPILOT_MODES } from './autopilot.js?v=2c8fe7f5c1';
-import { FOOD, eats } from './resources.js?v=2c8fe7f5c1';
-import { LIFE } from './life.js?v=2c8fe7f5c1';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=2c8fe7f5c1';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=2c8fe7f5c1';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=2c8fe7f5c1';
-import { PLACE_NAMES } from './places.js?v=2c8fe7f5c1';
+import { SPECIES, PLAYABLE } from './species.js?v=7f26312366';
+import { CAMP } from './ambient.js?v=7f26312366';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=7f26312366';
+import { SENSE } from './senses.js?v=7f26312366';
+import { VISION } from './vision.js?v=7f26312366';
+import { AUTOPILOT_MODES } from './autopilot.js?v=7f26312366';
+import { FOOD, eats } from './resources.js?v=7f26312366';
+import { LIFE } from './life.js?v=7f26312366';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=7f26312366';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=7f26312366';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=7f26312366';
+import { PLACE_NAMES } from './places.js?v=7f26312366';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -137,7 +137,12 @@ export class HUD {
       bl.hidden=!g.target;
       if (g.target) bl.querySelector('span').textContent = 'Hang';
     }
-    const ba = $('bAlt'); ba.hidden = !alt; if (alt) ba.querySelector('span').textContent = alt.label;
+    const ba = $('bAlt'); ba.hidden = !alt;
+    if (alt) {
+      ba.querySelector('span').textContent = alt.label;
+      ba.setAttribute('aria-label', alt.label);
+    }
+    $('acts').classList.toggle('onBranch', (a.state==='hang'||a.state==='perch') && !g.feather);
     const company=g.pair.company, meal=company?.trip;
     const growing=g.growth?.label();
     if(g.feather){
@@ -178,11 +183,18 @@ export class HUD {
       bv.classList.toggle('on', vOn);
       const bird = sp.id === 'cockatoo';
       bv.classList.toggle('birdSight', bird);
-      bv.querySelector('span').textContent = bird && vOn ? 'UV on' : 'Vision';
-      bv.title = bird ? 'Compare human and cockatoo vision (G)' : 'Toggle flying-fox vision (G)';
-      if (bird) bv.setAttribute('aria-describedby', 'uvGuide');
+      const fox=sp.id==='flyingfox';
+      bv.classList.toggle('foxSight',fox);
+      bv.querySelector('span').textContent = !vOn ? 'Vision' : bird ? 'UV on' : 'Fox view';
+      bv.title = bird ? 'Compare human and cockatoo vision (G)' : 'Compare human and flying-fox vision (G)';
+      if (vision) bv.setAttribute('aria-describedby', bird ? 'uvGuide' : 'foxGuide');
       else bv.removeAttribute('aria-describedby');
-      $('tVisionKey').hidden = !(bird && vOn);
+      $('uvGuide').hidden=!bird;
+      $('foxGuide').hidden=!fox;
+      $('tVisionKey').hidden = !vOn;
+      $('tVisionKey').textContent = bird
+        ? 'Cockatoos see ultraviolet light. Violet suggests UV patterns and gold marks food.'
+        : 'Flying foxes use sight and smell. Silver edges suggest night vision. Warm glows represent scent.';
       bv.setAttribute('aria-label', vision?.name || 'Animal vision');
       bv.setAttribute('aria-pressed', String(vOn));
     }

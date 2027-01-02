@@ -1,13 +1,14 @@
 // North of the river, only in the Powerhouse edition. Keep all elevations
 // and solid geometry in world metres. No separate renderer or network data.
+import {sceneryStem} from './park-solids.js?v=7f26312366';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import {gridSampler,random} from './ronin-vegetation/field.js?v=2c8fe7f5c1';
-import {mergeStatic} from './perf.js?v=2c8fe7f5c1';
-import {district} from './riverfront.js?v=2c8fe7f5c1';
-import data from './north-data.js?v=2c8fe7f5c1';
-import {createStadium} from './stadium.js?v=2c8fe7f5c1';
-import {createCathedralSquare} from './cathedral-square.js?v=2c8fe7f5c1';
-import {victoriaZ} from './north-edge.js?v=2c8fe7f5c1';
+import {gridSampler,random} from './ronin-vegetation/field.js?v=7f26312366';
+import {mergeStatic} from './perf.js?v=7f26312366';
+import {district} from './riverfront.js?v=7f26312366';
+import data from './north-data.js?v=7f26312366';
+import {createStadium} from './stadium.js?v=7f26312366';
+import {createCathedralSquare} from './cathedral-square.js?v=7f26312366';
+import {victoriaZ} from './north-edge.js?v=7f26312366';
 
 function inside(x,z,poly) {
   let odd=false;
@@ -47,7 +48,7 @@ export function indexRoofs(W, additions) {
 
 // Bake all streets, paving and street furniture into one vertex-colour batch.
 // Only the lit elements need another material. Heights follow the park mesh.
-function streets(H,deck,low,solids) {
+function streets(H,deck,low,solids,extra) {
   const root=new T.Group(), plain=[], lit=[], colour=new T.Color(), rng=random(624);
   root.name='North bank · streets and roofs';
   function triangle(a,b,c,hex,light=false) {
@@ -63,6 +64,9 @@ function streets(H,deck,low,solids) {
     const pt=(i,j,k)=>[x+i*w*cs-k*d*sn,y+h*j*.5,z+i*w*sn+k*d*cs];
     const a=pt(-1,1,-1),b=pt(1,1,-1),c=pt(1,1,1),e=pt(-1,1,1);
     const f=pt(-1,-1,-1),g=pt(1,-1,-1),l=pt(1,-1,1),m=pt(-1,-1,1);
+    // Parked cars, poles, roof parapets and service units retain their
+    // orientation and height. Leave painted road and parking marks flat.
+    if (h>.06) extra.push({poly:[a,b,c,e].map(([x,,z])=>[x,z]),bottom:f[1],top:a[1]});
     quad(a,b,c,e,hex,light);quad(f,g,b,a,hex,light);quad(g,l,c,b,hex,light);
     quad(l,m,e,c,hex,light);quad(m,f,a,e,hex,light);quad(m,l,g,f,hex,light);
   }
@@ -168,7 +172,7 @@ function streets(H,deck,low,solids) {
     box(x,y+3.92,z,2.98,.22,31,r,0x456c70);
     box(x,y+3.79,z,2.82,.1,30,r,0xffdfa3,true);
     for(let k=-11;k<=11;k+=11)box(x-Math.sin(r)*k,y+4.06,z+Math.cos(r)*k,2.45,.08,8.6,r,0x699496);
-    solids.push({top:y+4.1,poly:[[-1.5,-16],[1.5,-16],[1.5,16],[-1.5,16]].map(([u,v])=>[x+u*.988-v*.154,z+v*.988+u*.154])});
+    solids.push({top:y+4.1,bottom:y+3.74,poly:[[-1.5,-16],[1.5,-16],[1.5,16],[-1.5,16]].map(([u,v])=>[x+u*.988-v*.154,z+v*.988+u*.154])});
   }
   for(let x=624;x<=1208;x+=29)lamp(x,victoriaZ(x)+8.8,6.6);
   for(let i=0;i<9;i++)lamp(597-i*5,-172+i*22,6.2);
@@ -239,7 +243,9 @@ function verge(W,H,low){
   const m=new T.Matrix4();
   trees.forEach(([x,z],i)=>{
     const t=i%3===1?2:1,k=W.trees.impSize[t],s=.49+.4*rng();
-    row.setMatrixAt(i,m.makeScale(k.w*s,k.h*s,1).setPosition(x,H(x,z)+k.bottom*s-.2,z));
+    const y=H(x,z);
+    sceneryStem(W,x,y,z,t,s);
+    row.setMatrixAt(i,m.makeScale(k.w*s,k.h*s,1).setPosition(x,y+k.bottom*s-.2,z));
     cells.setX(i,t);
     row.setColorAt(i,new T.Color().setScalar(.68+rng()*.25));
   });
@@ -294,9 +300,10 @@ export function addNorthBank(W) {
   const terrain=W.H;
   const coarse=gridSampler(W.scene.getObjectByName('terrain-park').geometry);
   const H=(x,z)=>x>895?terrain(x,z):Math.max(terrain(x,z),coarse(x,z));
-  const arena=createStadium({H,low}), grounds=createCathedralSquare({H,low});
+  const extra=W.extraSolids??=[];
+  const arena=createStadium({H,low,extra}), grounds=createCathedralSquare({H,low,extra});
   const solids=[...arena.colliders,...grounds.colliders];
-  const street=streets(H,arena.ground(466.6,-156.5),low,solids);
+  const street=streets(H,arena.ground(466.6,-156.5),low,solids,extra);
   const city=district(W,root,roofs);
   for(const [id,h,p] of data.buildings) {
     const y=Math.min(...p.map(([x,z])=>H(x,z)));

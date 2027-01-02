@@ -1,5 +1,5 @@
 {
- "build": "2c8fe7f5c1",
+ "build": "7f26312366",
  "files": [
   "js/ambient.js",
   "js/autopilot.js",
@@ -26,7 +26,10 @@
   "js/film-scenes.js",
   "js/fox-dialogue.js",
   "js/fox-life.js",
+  "js/fox-light.js",
+  "js/fox-scent.js",
   "js/game.js",
+  "js/grip-space.js",
   "js/habitat-contact.js",
   "js/high-view.js",
   "js/hud.js",
@@ -63,6 +66,7 @@
   "js/north-edge.js",
   "js/park-audio.js",
   "js/park-light.js",
+  "js/park-solids.js",
   "js/perf.js",
   "js/places.js",
   "js/plant-traces.js",
@@ -104,6 +108,7 @@
   "js/senses.js",
   "js/signal-panel.js",
   "js/sites.js",
+  "js/solid-space.js",
   "js/sound.js",
   "js/species.js",
   "js/spoken-lines.js",

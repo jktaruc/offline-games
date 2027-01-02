@@ -75,8 +75,11 @@ export class BranchIndex {
   }
   /* best site within `range` metres, weighted towards the direction of travel.
      kind 'top' (stand on) or 'bottom' (hang under); minR = minimum branch radius the animal can grip */
-  nearest(pos, heading, range, kind = 'top', minR = 0.012, exclude = null) {
+  nearest(pos, heading, range, kind = 'top', minR = 0.012, exclude = null, available = null) {
     let best = null, bs = 1e9;
+    // Test the nearest few approaches in score order. Avoid re-running
+    // flight clearance for every branch of every tree in a dense stand.
+    const choices=available ? [] : null;
     for (const ti of this.treesNear(pos.x, pos.z, range + 12)) {
       if (this.closed && this.closed.has(ti)) continue;               // fenced off by a tree crew (Phase 5)
       const n = this.local[this.trees[ti].t].length;
@@ -85,9 +88,18 @@ export class BranchIndex {
         const p = kind === 'top' ? s.top : s.bottom, d = p.distanceTo(pos); if (d > range) continue;
         const ang = Math.atan2(-(p.x - pos.x), -(p.z - pos.z)) - heading, cosA = Math.cos(ang);
         const sc = d * (1.25 - 0.75 * cosA) + (d < 2 ? 6 : 0);
-        if (sc < bs) { bs = sc; best = s; }
+        if (sc>=bs) continue;
+        if (!choices) { bs=sc; best=s; continue; }
+        let i=choices.length;
+        while(i && choices[i-1].score>sc) i--;
+        choices.splice(i,0,{site:s,score:sc});
+        if(choices.length>=8) {
+          choices.length=8;
+          bs=choices[7].score;
+        }
       }
     }
+    if(choices) for(const c of choices) if(available(c.site)) return c.site;
     return best;
   }
   // sites of the same tree (for climbing or hopping between branches)

@@ -1,5 +1,5 @@
-import { SIZE, tile, random, clamp, sampleSite } from './field.js?v=2c8fe7f5c1';
-import { cockatooUV } from '../cockatoo-uv.js?v=2c8fe7f5c1';
+import { SIZE, tile, random, clamp, sampleSite } from './field.js?v=7f26312366';
+import { cockatooUV } from '../cockatoo-uv.js?v=7f26312366';
 
 // Shared travelling gust. World position gives coherent gusts, local offsets
 // keep adjacent blade tips and branchlets from moving in lockstep.

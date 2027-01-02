@@ -1,13 +1,13 @@
 // Local residents use the same hands, feet and facial animation as the
 // documentaries. They occupy real bark and water throughout the encounter.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { CampPlay } from './camp-play.js?v=2c8fe7f5c1';
-import { NectarRivals } from './nectar-rivals.js?v=2c8fe7f5c1';
-import { CAMP } from './ambient.js?v=2c8fe7f5c1';
-import { makeNursery, wetFurLap } from './film-bats.js?v=2c8fe7f5c1';
-import { makeFilmRiver, riverSpeed } from './film-river.js?v=2c8fe7f5c1';
-import { barkSupport } from './ronin-wildlife/contact.js?v=2c8fe7f5c1';
-import { clawProfile } from './ronin-wildlife/fox-limb.js?v=2c8fe7f5c1';
+import { CampPlay } from './camp-play.js?v=7f26312366';
+import { NectarRivals } from './nectar-rivals.js?v=7f26312366';
+import { CAMP } from './ambient.js?v=7f26312366';
+import { makeNursery, wetFurLap } from './film-bats.js?v=7f26312366';
+import { makeFilmRiver, riverSpeed } from './film-river.js?v=7f26312366';
+import { barkSupport } from './ronin-wildlife/contact.js?v=7f26312366';
+import { clawProfile } from './ronin-wildlife/fox-limb.js?v=7f26312366';
 
 const { PI, sin, cos, abs, hypot, min, max } = Math;
 const { smoothstep, lerp, damp } = T.MathUtils;
@@ -39,13 +39,22 @@ function findNursery(g) {
     if(s.height>6 && s.r>.025 && d<closest){birthTree=s;closest=d;}
   }
   if(!birthTree)return;
+  const a=g.animal;
+  const keepExit=g.env.gripSpace && a.state==='hang' && a.site && a.branch?.reach(a,g.env)>0;
   let site,score=Infinity;
   for(const s of g.camp.sites) {
     const d=s.bottom.distanceTo(birthTree.bottom);
     if(s.height<4 || d<.64 || d>12 || s.r<.011 || s.r>.08 ||
        s.bottom.distanceTo(g.animal.pos)<.5 || g.env.branches.closed?.has(s.tree))continue;
     const cost=d+abs(s.dir.y)+abs(s.r-.022)*14;
-    if(cost<score){site=s;score=cost;}
+    if(cost>=score)continue;
+    // Seat the family once, clear of sleepers and the last open crossing
+    // from the player's initial grip. Never displace an established family.
+    const {point}=gripOn(g,s,s.yaw+PI);
+    const occupied=g.camp.detail?.nearbySleepers?.(point,.55);
+    if(occupied?.some(p=>abs(p.y-point.y)<.39 && horizontal(p,point)<.24))continue;
+    if(keepExit && !a.branch.reach(a,g.env,{pos:point,kind:'bottom'}))continue;
+    site=s;score=cost;
   }
   if(!site)return;
   // Face out from the crown, exposing the pup against its mother’s chest.

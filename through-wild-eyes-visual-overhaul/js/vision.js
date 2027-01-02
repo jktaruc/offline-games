@@ -1,12 +1,8 @@
-// Illustrative colour keys for a three-channel screen. UV markings are
-// authored on feathers and plants. The screen pass adjusts contrast only.
-// The shared park renderer is not changed: after the normal frame is drawn, it is copied and redrawn through a filter.
-//
-//   flying-fox: about 0.5% of its light cells are cones, of two types (blue, and one green long-wave cone), so by day
-//     colour is muted and reds and greens merge (a two-cone colour model, Machado et al. 2009). At night it sees with
-//     rods: one channel, most sensitive to blue-green light, so the night is grey and blue-green with no colour. Detail
-//     is softer than ours. Trees in flower show by scent: their scent glow stays in colour on top of the filter.
-import { cockatooUV } from './cockatoo-uv.js?v=2c8fe7f5c1';
+// Two illustrative views of the same park. Material cues follow the animal,
+// foliage and food. The final screen pass leaves captions and controls alone.
+import {foxSight, NightMeter} from './fox-light.js?v=7f26312366';
+import {FoxScent} from './fox-scent.js?v=7f26312366';
+import { cockatooUV } from './cockatoo-uv.js?v=7f26312366';
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 export const VISION = {
@@ -20,11 +16,11 @@ export const VISION = {
   },
   flyingfox: {
     key: 'vision', // Preserve the original setting in existing saves.
-    name: 'Flying-fox vision', sat: 0.5, soft: 1.1, nightGain: 1.18, tint: [0.84, 0.97, 1.1],
+    name: 'Flying-fox vision', sat: 0.5, soft: 1.15, nightGain: 1.14, tint: [0.50, 0.72, 1.0],
     // two cone types: a protanope-style matrix (rows are output R, G, B in linear light)
     cones: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998],
     rods: [0.05, 0.56, 0.39],
-    note: 'Flying-fox vision, a game visualisation. Flying-foxes see well in dim light but with little colour: at night only the rods work, and by day they have just two cone types. Trees in flower show by their scent.',
+    note: 'Flying foxes use sight and smell at night. Silver edges help you see branches. Tap Sniff to follow the scent of blossoms.',
   },
 };
 
@@ -101,11 +97,12 @@ export class SeedHighlights {
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const FRAG = `
 uniform sampler2D tFrame; uniform vec2 off; uniform float night, sat, gain; uniform mat3 cones; uniform vec3 rods, tint;
-uniform bool sharp; uniform float strength;
+uniform bool sharp; uniform float strength, foxFade; uniform sampler2D exposure;
 varying vec2 vUv;
 void main() {
-  // soft focus: two bilinear taps (each blends four pixels); squaring approximates the screen's gamma, which is cheap
+  // All samples come from the same frame. Keep a sharp centre when the view fades.
   vec3 c, original;
+  float contour=0.;
   if (sharp) {
     vec3 center = texture2D(tFrame, vUv).rgb;
     original = center;
@@ -114,9 +111,13 @@ void main() {
     vec3 plumage = clamp(center + 0.38 * detail, 0.0, 1.0);
     c = plumage * plumage;
   } else {
-    vec3 a = texture2D(tFrame, vUv - off).rgb, b = texture2D(tFrame, vUv + vec2(off.x, -off.y)).rgb;
-    c = 0.5 * (a * a + b * b);
-    original = a;
+    original = texture2D(tFrame,vUv).rgb;
+    vec2 across=vec2(off.x,-off.y);
+    vec3 around=.25*(texture2D(tFrame,vUv-off).rgb+texture2D(tFrame,vUv+off).rgb
+      +texture2D(tFrame,vUv-across).rgb+texture2D(tFrame,vUv+across).rgb);
+    contour=clamp(dot(original-around,rods),-.085,.085);
+    vec3 eye=mix(original,around,.14);
+    c=eye*eye;
   }
   vec3 d = max(cones * c, 0.0);
   d = mix(vec3(dot(d, vec3(0.2126, 0.7152, 0.0722))), d, sat);
@@ -127,16 +128,27 @@ void main() {
     float green = smoothstep(.005, .11, c.g - max(c.r, c.b));
     d = mix(d, vec3(.48*d.r, .96*d.g, .8*d.b + .47*d.g), green);
     d += max(c - d, 0.) * .28;
+  } else {
+    // Compress glare, open shaded detail, keep a black point. Silver at
+    // the bright end and blue in the shadows suggest moonlit water.
+    float light=texture2D(exposure,vec2(.5)).r;
+    float luma=sqrt(max(0.,dot(c,rods)));
+    float lift=mix(.165,.025,light)*smoothstep(.014,.18,luma);
+    float value=clamp(luma*sqrt(gain)+lift*(1.-luma)+.58*contour,0.,1.);
+    value-=.075*smoothstep(.66,1.,value);
+    vec3 silver=mix(tint,vec3(.96,1.,1.),smoothstep(.08,.79,value));
+    n=silver*value;
+    n*=n;
   }
   vec3 viewColour = sqrt(clamp(mix(d, n, night), 0.0, 1.0));
-  gl_FragColor = vec4(sharp ? mix(original, viewColour, strength) : viewColour, 1.0);
+  gl_FragColor = vec4(mix(original, viewColour, sharp ? strength : foxFade), 1.0);
 }`;
 
 export class Vision {
   constructor(g) {
     this.g = g; const W = g.W, base = W.render;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { strength: cockatooUV, sharp: { value: false }, tFrame: { value: null }, off: { value: new THREE.Vector2() }, night: { value: 0 }, sat: { value: 1 }, gain: { value: 1 },
+      uniforms: { strength: cockatooUV, foxFade:{value:0}, exposure:{value:null}, sharp: { value: false }, tFrame: { value: null }, off: { value: new THREE.Vector2() }, night: { value: 0 }, sat: { value: 1 }, gain: { value: 1 },
         cones: { value: new THREE.Matrix3() }, rods: { value: new THREE.Vector3() }, tint: { value: new THREE.Vector3(1, 1, 1) } },
       vertexShader: VERT, fragmentShader: FRAG, depthTest: false, depthWrite: false, toneMapped: false,
     });
@@ -150,10 +162,15 @@ export class Vision {
         this.seeds ||= new SeedHighlights(g.scene);
         this.seeds.update(g);
       } else if (this.seeds) this.seeds.mesh.visible = false;
+      const fox=V === VISION.flyingfox;
+      if(fox && !this.scent) this.scent=new FoxScent(g);
+      this.scent?.update(dt,fox ? this.mat.uniforms.foxFade.value : 0);
+      if(!fox) this.meter?.reset();
       if (!V) return base(dt);
       const glow = g.res?.glow, gv = !!glow?.visible; if (glow) glow.visible = false;
-      base(dt); this.post(V);
-      if (glow && gv) { glow.visible = true; this.overlay(glow); }
+      try { base(dt); this.post(V,dt); }
+      finally {if(glow)glow.visible=gv;}
+      if (gv && !g.tour?.scenes?.stage && !g.lens?.active) this.overlay(glow);
     };
   }
   // The simulation can be paused during a documentary comparison.
@@ -161,7 +178,7 @@ export class Vision {
   advance(dt) {
     const g = this.g, id = g.animal?.species.id, requested = this.active();
     const bird = id === 'cockatoo';
-    const target = bird && requested ? 1 : 0;
+    const target = requested ? 1 : 0;
     if (this.species !== id || g.rig?.reduced || g.save.settings.reduced) this.amount = target;
     else {
       const step = THREE.MathUtils.clamp(dt || 0, 0, .05) / .42;
@@ -169,8 +186,12 @@ export class Vision {
     }
     this.species = id;
     const t = this.amount;
-    cockatooUV.value = t*t*(3 - 2*t);
-    return t > 0 ? VISION.cockatoo : requested;
+    const fade=t*t*(3-2*t);
+    cockatooUV.value = bird ? fade : 0;
+    const fox=id==='flyingfox' ? fade : 0;
+    this.mat.uniforms.foxFade.value=fox;
+    foxSight.value=fox*THREE.MathUtils.clamp(g.W.atmo?.night ?? 0,0,1);
+    return t>0 ? VISION[id] : requested;
   }
   // the view for the current animal, when it is switched on
   active() {
@@ -182,14 +203,18 @@ export class Vision {
     u.sharp.value = V === VISION.cockatoo;
     u.cones.value.set(...V.cones); u.rods.value.set(...V.rods); u.tint.value.set(...V.tint); u.sat.value = V.sat;
   }
-  post(V) {
+  post(V,dt) {
     const r = this.g.W.renderer, u = this.mat.uniforms; this.set(V);
     r.getDrawingBufferSize(this.size); const w = this.size.x | 0, h = this.size.y | 0;
     if (!this.tex || this.tex.image.width !== w || this.tex.image.height !== h) {
       this.tex?.dispose(); this.tex = new THREE.FramebufferTexture(w, h); this.tex.minFilter = this.tex.magFilter = THREE.LinearFilter; u.tFrame.value = this.tex;
     }
     r.setRenderTarget(null); r.copyFramebufferToTexture(this.tex);
-    const px = u.sharp.value ? 0.8 : V.soft * r.getPixelRatio(); u.off.value.set(px / w, px / h);
+    if(V===VISION.flyingfox){
+      this.meter ||= new NightMeter();
+      u.exposure.value=this.meter.update(r,this.cam,this.tex,dt);
+    }
+    const px = u.sharp.value ? 0.8 : Math.max(1,V.soft * r.getPixelRatio()); u.off.value.set(px / w, px / h);
     const night = THREE.MathUtils.clamp(this.g.W.atmo?.night ?? 0, 0, 1); u.night.value = night; u.gain.value = 1 + (V.nightGain - 1) * night;
     const ac = r.autoClear; r.autoClear = false; r.render(this.quad, this.cam); r.autoClear = ac; this.frames++;
   }
@@ -197,8 +222,10 @@ export class Vision {
   // (a little larger and stronger than usual, since the view leans on it)
   overlay(glow) {
     const r = this.g.W.renderer, m = glow.material, ac = r.autoClear, op = m.opacity, sz = m.size;
-    m.opacity = Math.min(1, op * 1.5 + 0.1); m.size = sz * 1.35; r.autoClear = false;
+    const fade=this.mat.uniforms.foxFade.value;
+    m.opacity = Math.min(1, op*(1+.22*fade)); m.size=sz*(1+.18*fade); r.autoClear = false;
     if (this.g.W.composer) r.clearDepth();   // the ambient-occlusion path ends with a full-screen pass that fills the depth buffer
-    r.render(glow, this.g.camera); r.autoClear = ac; m.opacity = op; m.size = sz;
+    try { r.render(glow, this.g.camera); }
+    finally { r.autoClear = ac; m.opacity = op; m.size = sz; }
   }
 }

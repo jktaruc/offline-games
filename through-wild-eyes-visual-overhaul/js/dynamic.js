@@ -1,12 +1,12 @@
-import { pauseFlight } from './wild-outing.js?v=2c8fe7f5c1';
+import { pauseFlight } from './wild-outing.js?v=7f26312366';
 // Optional objectives in Free Roam and Survival, built from what is happening in the world: a place you haven't
 // been, food you've noticed, thirst, the evening roost or the dawn return, or a short agility run. Phase 5 adds ones
 // that come from the ecosystem: shelter from a storm, shade on a hot afternoon, picnic scraps, warning the flock about
 // a dog, and new flowering after a storm. A storm pauses a guided outing. They never block
 // play. Tap the objective card to skip one.
-import { CAMP } from './ambient.js?v=2c8fe7f5c1';
+import { CAMP } from './ambient.js?v=7f26312366';
 
-import { supported, closed, distance, guideCard, guidePlan, routeFood, usableFood, wildRecord } from './wild-goals.js?v=2c8fe7f5c1';
+import { supported, closed, distance, guideCard, guidePlan, routeFood, usableFood, wildRecord } from './wild-goals.js?v=7f26312366';
 
 export class Dynamic {
   constructor(g) { this.g = g; this.cur = null; this.next = 1; this.done = 0; this.pending = null; this.scan=0; this.dogT=this.drinkT=-Infinity; }

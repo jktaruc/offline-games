@@ -4,9 +4,10 @@
 // shared park files are not changed. Adapted from the River to the City preview (../through-wild-eyes-powerhouse/); the
 // two games keep separate copies. Ground heights past the park's terrain, bridge decks, facade details and the planting
 // are simplified, not a survey.
+import {sceneryStem} from './park-solids.js?v=7f26312366';
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import DATA from './riverfront-data.js?v=2c8fe7f5c1';
-import { mergeStatic } from './perf.js?v=2c8fe7f5c1';
+import DATA from './riverfront-data.js?v=7f26312366';
+import { mergeStatic } from './perf.js?v=7f26312366';
 
 const { Vector3: V } = T;
 const mat = (color, opts = {}) => new T.MeshStandardMaterial({color, roughness: .83, ...opts});
@@ -39,6 +40,61 @@ function box(to,m,x,y,z,w,h,d,yaw=0) {
 function bar(to,m,a,b,width,depth=width) {
   const d=new V().subVectors(b,a), p=a.clone().add(b).multiplyScalar(.5);
   const o=box(to,m,p.x,p.y,p.z,width,d.length(),depth);o.quaternion.setFromUnitVectors(new V(0,1,0),d.normalize());return o;
+}
+
+// Project a sloping solid onto short horizontal prisms. Keep the underside
+// open, especially over the river and under the stadium's roof supports.
+export function solidBeam(solids,a,b,width,height,cap=0,step=.28,maxPieces=24) {
+  const dx=b[0]-a[0], dy=b[1]-a[1], dz=b[2]-a[2], len=Math.hypot(dx,dz);
+  const ux=len>1e-6?dx/len:1, uz=len>1e-6?dz/len:0;
+  const n=Math.max(1,Math.ceil(Math.min(maxPieces,Math.abs(dy)/step,len/.55)));
+  const along=cap*ux, across=cap*uz, ox=-uz*width*.5, oz=ux*width*.5;
+  for(let i=0;i<n;i++) {
+    const x=a[0]+dx*i/n-along, z=a[2]+dz*i/n-across;
+    const u=a[0]+dx*(i+1)/n+along, v=a[2]+dz*(i+1)/n+across;
+    const y=a[1]+dy*i/n, end=a[1]+dy*(i+1)/n;
+    solids.push({poly:[[x+ox,z+oz],[u+ox,v+oz],[u-ox,v-oz],[x-ox,z-oz]],
+      bottom:Math.min(y,end)-height*.5,top:Math.max(y,end)+height*.5});
+  }
+}
+
+// The park owns these decks and their balustrades but has no flight
+// surfaces for them. Read the slope before their draw meshes are merged.
+function bridgeSpans(decks,solids) {
+  for(const {ax,az,bx,bz,yA,yB,w} of decks || []) {
+    const len=Math.hypot(bx-ax,bz-az);
+    if (!len) continue;
+    solidBeam(solids,[ax,yA,az],[bx,yB,bz],w,.25,.015,.1);
+    for(const sign of [-1,1]) {
+      const x=sign*(az-bz)*w/(len*2), z=sign*(bx-ax)*w/(len*2);
+      solidBeam(solids,[ax+x,yA+.55,az+z],[bx+x,yB+.55,bz+z],.06,1.1,.03,.1);
+    }
+  }
+}
+
+// Capture the finished transform before batching. This includes the museum
+// lattice outside the glass, real piers, bridge kerbs, lamps and seats.
+function solidBoxes(group,solids) {
+  const axes=[new V(),new V(),new V()], a=new V(), b=new V();
+  for(const mesh of group.children) {
+    if(mesh.geometry!==unit)continue;
+    mesh.updateMatrix();
+    for(let i=0;i<3;i++)axes[i].setFromMatrixColumn(mesh.matrix,i);
+    const major=axes.reduce((u,v)=>v.lengthSq()>u.lengthSq()?v:u);
+    const len=Math.hypot(major.x,major.z);
+    const ux=len>1e-6 ? major.x/len : 1, uz=len>1e-6 ? major.z/len : 0;
+    let w=0,h=0,d=0;
+    for(const v of axes) if(v!==major) {
+      w+=Math.abs(v.z*ux-v.x*uz);
+      h+=Math.abs(v.y);
+      d+=Math.abs(v.x*ux+v.z*uz);
+    }
+    a.copy(mesh.position).addScaledVector(major,-.5);
+    b.copy(mesh.position).addScaledVector(major,.5);
+    // Braces against a solid facade only need a few sections. The long
+    // street crossing, by contrast, needs close clearance under its deck.
+    solidBeam(solids,a.toArray(),b.toArray(),w,h,d*.5,Math.min(.85,Math.max(.08,h)),major===axes[1]?4:24);
+  }
 }
 // Build a single envelope batch. One quad per wall carries whole bays and
 // floors, so window details cost no extra geometry, images or shadow draws.
@@ -375,6 +431,7 @@ function riverGarden(W,root,promenade,H){
     const bank=new T.InstancedMesh(plane,trees.imp.material,groves.length);
     const m=new T.Matrix4();
     groves.forEach(({x,y,z,s,t},i)=>{
+      sceneryStem(W,x,y,z,t,s);
       const size=trees.impSize[t];
       m.makeScale(size.w*s,size.h*s,1).setPosition(x,y+size.bottom*s-.22,z);
       bank.setMatrixAt(i,m);cells.setX(i,t);
@@ -387,6 +444,8 @@ function riverGarden(W,root,promenade,H){
 
 export function addRiverfront(W) {
   const root=new T.Group();root.name='riverfront';W.scene.add(root);
+  const solids=W.extraSolids??=[];
+  bridgeSpans(W.bridges?.decks,solids);
   const H0=W.H, water=W.waterLevel;
   // V3 terrain ends at x=895. Extend the last edge gently to an OSM-shaped
   // riverbank at x=1235; the new elevations are illustrative, not survey data.
@@ -467,7 +526,10 @@ export function addRiverfront(W) {
         box(baked,trim,px,y+.84,pz,l,.16,.45,yaw);
       }
       const q=[[x+nx*ww/2,z+nz*ww/2],[bx+nx*ww/2,bz+nz*ww/2],[bx-nx*ww/2,bz-nz*ww/2],[x-nx*ww/2,z-nz*ww/2]];
-      cover(W.airColliders,q,y,id===902937989?0:1.1);
+      // Keep the existing index for roof history. Rails and piers have
+      // their own shapes, so a high span still has a navigable underside.
+      cover(W.airColliders,q,y,0);
+      W.airColliders[W.airColliders.length-1].bottom=y-thickness-.03;
     }
   }
   // A warm, human-scale forecourt surrounds the mapped large architecture.
@@ -501,7 +563,11 @@ export function addRiverfront(W) {
   // each regardless of tree count, without loading new textures or meshes.
   const trees=[[955,136,1.08],[963,148,.9],[983,161,.76],[1005,178,.69],[1024,191,.85],[1045,203,.91],[1074,220,.8],[1085,226,1.0],[1100,246,.7],[1110,252,.8],[937,77,.85],[970,78,.75],[1016,101,.9],[1044,119,.82],[1067,129,.69]];
   const gums=W.gltfs.gum_med_lo?.scene;
-  if(gums)for(const [x,z,s] of trees)groves.push({x,y:H(x,z),z,s,t:1});
+  if(gums)for(const [x,z,s] of trees) {
+    const y=H(x,z);
+    groves.push({x,y,z,s,t:1});
+    sceneryStem(W,x,y,z,1,s);
+  }
   if(gums) gums.traverse(o=>{
     if(!o.isMesh)return;
     const m=W.trees.meshes[1][1][o.name.startsWith('leaves')?'leaves':'bark'].material;
@@ -510,6 +576,7 @@ export function addRiverfront(W) {
     inst.computeBoundingSphere();root.add(inst);
   });
   flushStrips();
+  solidBoxes(baked,solids);
   mergeStatic(baked);
   // The map manifests carry the detailed river polygons already. No asset
   // request to OSM or the museum is needed at runtime.

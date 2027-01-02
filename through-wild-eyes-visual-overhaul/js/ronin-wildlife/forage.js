@@ -2,8 +2,8 @@
 // Resource ownership, prey attachment, rewards and interruption stay in the game.
 import * as T from '../../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
-import { edibleMaterial } from '../cockatoo-uv.js?v=2c8fe7f5c1';
-import { smallPrey } from './small-animals.js?v=2c8fe7f5c1';
+import { edibleMaterial } from '../cockatoo-uv.js?v=7f26312366';
+import { smallPrey } from './small-animals.js?v=7f26312366';
 
 const sockets = {
   cockatoo: [0, -0.045, -0.061, ['gumnut', 'lawn']],
