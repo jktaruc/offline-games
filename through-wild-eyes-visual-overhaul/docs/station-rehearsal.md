@@ -53,6 +53,6 @@ Run both stories, both documentaries, audio, muted play, large type, handedness,
 
 ## Personal menu check
 
-The ordinary launch puts the two adventures first. Free Roam and Guided Tour choose what happens when the visitor selects a species below them. The adventure cards always start their named story. In the pause menu, check that **More modes** contains the other nine choices and that the selected flight is the only one marked. Returning to an active adventure should leave its progress intact. Try the station separately with a personal tab open.
+The ordinary launch puts the two adventures first. Free Roam and Wildlife Documentaries choose what happens when the visitor selects a species below them. The adventure cards always start their named story. In the pause menu, check that **More modes** contains the other nine choices and that the selected flight is the only one marked. Returning to an active adventure should leave its progress intact. Try the station separately with a personal tab open.
 
 Run `node tests/through-wild-eyes-visual-overhaul/browser/powerhouse-menu.cjs` with TWE_URL pointing to the local packaged game. This uses touch events with the real engine and samples individual rendered frames. Set TWE_SHOTS to an existing folder to inspect both openings.

@@ -38,7 +38,7 @@ The cockatoos remember their grip until the game reloads. The flying-foxes remem
 
 **Local families.** A named local family uses its own feeding route. On the first trip the parent brings a meal back. On later trips the youngster watches the parent before taking a bite. Neither animal uses the portions reserved for the player. A successful return saves the feeding spot for later visits. If the food runs out or the area becomes unsafe, the family can look elsewhere. Call near a resting family and watch them turn towards you. Once both trust you, the youngster can answer.
 
-The park keeps running while you watch. These are live scenes in the simulation, so the timing and available subjects vary. For a narrated story with chapters and replay, choose Guided Tour on the start screen.
+The park keeps running while you watch. These are live scenes in the simulation, so the timing and available subjects vary. For a narrated story with chapters and replay, choose Wildlife Documentaries on the start screen.
 
 ## Small details to watch and hear
 

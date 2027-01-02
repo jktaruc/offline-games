@@ -1,5 +1,5 @@
-import { score } from './river-cue.js?v=e11ea1f38f';
-import { lines, cueNumbers } from './spoken-lines.js?v=e11ea1f38f';
+import { score } from './river-cue.js?v=92422ff06f';
+import { lines, cueNumbers } from './spoken-lines.js?v=92422ff06f';
 const $ = id => document.getElementById(id);
 const now = () => performance.now()/1000;
 
@@ -7,6 +7,11 @@ export function documentaryLine(tour) {
   if (!tour?.film || tour.replay || tour.ended) return '';
   const id=(tour.species==='flyingfox'?'fox':'bird')+'-doc-'+tour.chapter;
   return tour.cue===cueNumbers[id] && tour.displayed===lines[id] ? id : '';
+}
+
+function activeLine(g) {
+  const t=g.tour;
+  return t && g.autopilot.on && !t.hold && t.rate<=1 && g.rig.mode==='cinematic' ? documentaryLine(t) : '';
 }
 
 export class TourVoice {
@@ -36,6 +41,11 @@ export class TourVoice {
       $(id).textContent=(id==='tVoice'?'Voice':'Narration')+(s.narrate?' on':' off');
       $(id).setAttribute('aria-pressed',String(s.narrate));
     }
+    // A 6–8 second recording cannot fit its five-second shot at double speed.
+    this.fast=this.g.tour?.rate>1;
+    $('tVoice').disabled=this.fast;
+    if (this.fast && s.narrate) $('tVoice').textContent='Voice paused';
+    $('tVoice').setAttribute('aria-label',this.fast?'Narration unavailable at double speed':'Narrate selected scenes');
     $('muteAudio').textContent=s.audio.master?'Mute all':'Unmute';
     $('repeatLine').disabled=!this.last;
   }
@@ -79,22 +89,25 @@ export class TourVoice {
     if (this.current && this.said) this.interrupt(true);
   }
   stop() {
-    if (this.temporary) {
-      $('tCaption').hidden=this.settings.tourNotes===false;
-      this.temporary=false;
-    }
+    this.restoreCaptions();
     this.current=''; this.said=false;
     this.interrupt();
+  }
+  restoreCaptions() {
+    if (!this.temporary) return;
+    $('tCaption').hidden=this.settings.tourNotes===false;
+    this.temporary=false;
   }
   captions(fallback=false) {
     const s=this.settings, film=this.g.tour;
     if (film && fallback && s.tourNotes===false && this.settings.narrate) {
-      // Show just this line on a failed decode, respecting the CC setting afterwards.
+      // Direct links can start before the first audio gesture. Show just
+      // this line until the recording starts or the shot changes.
       this.temporary=true;
       $('tCaption').hidden=false;
-    }
+    } else this.restoreCaptions();
     $('spokenText').textContent=!film && (fallback || s.subtitles) ? lines[this.current] || '' : '';
-    $('spoken').hidden=!this.current || this.g.paused || document.hidden;
+    $('spoken').hidden=!this.current || this.g.paused || document.hidden || !!film?.replay;
   }
   replay() {
     if (!this.last) return;
@@ -107,7 +120,8 @@ export class TourVoice {
     this.replaying=replay;
     this.current=this.last=id;
     this.expires=now()+Math.max(4,lines[id].length/13);
-    this.captions(!this.settings.narrate || !this.settings.audio.master || !this.settings.audio.narration);
+    this.captions(!this.settings.narrate || !this.settings.audio.master || !this.settings.audio.narration ||
+      (this.g.tour && !this.g.amb.audible));
     this.labels();
   }
   beat(id) {
@@ -161,7 +175,9 @@ export class TourVoice {
   }
   update() {
     const g=this.g,a=g.amb,t=g.tour;
-    if (g.paused || g.photo || document.hidden || t?.hold) {
+    if (t && this.fast!==(t.rate>1)) this.labels();
+    // A ten-second replay returns to exactly the same live frame as pause.
+    if (g.paused || g.photo || document.hidden || t?.hold || t?.replay) {
       if (this.current && !this.held) {
         this.interrupt(true);
         // A line at its tail has already been heard. Keep the film cue so
@@ -170,12 +186,12 @@ export class TourVoice {
       }
       return;
     }
-    if (t && (t.ended || !g.autopilot.on || t.replay)) {
-      if (this.current) { this.stop(); this.cue=''; }
+    if (t && (t.ended || !g.autopilot.on)) {
+      if (this.cue || this.last) { this.stop(); this.cue=this.last=''; this.labels(); }
       return;
     }
     if (t) {
-      const id=g.rig.mode==='cinematic' && t.rate<=1 ? documentaryLine(t) : '';
+      const id=activeLine(g);
       if (id!==this.cue) {
         this.cue=id;
         if (id) this.line(id);
@@ -206,7 +222,8 @@ export class TourVoice {
     if (this.said || !this.settings.narrate || !a.audible || !a.levels.narration ||
         a.ctx.currentTime < g.voices.priorityUntil) return;
     const ticket=this.ticket,same=()=>this.ticket===ticket;
-    const valid=()=>same() && (this.replaying || this.matches(this.current));
+    const valid=()=>same() && (t ? g.tour===t && this.current===activeLine(g) :
+      this.replaying || this.matches(this.current));
     this.said=true;
     this.pending=true;
     a.play(this.current,'narration',.87,{important:true,ttl:t?8:Infinity,valid,offset:this.offset,

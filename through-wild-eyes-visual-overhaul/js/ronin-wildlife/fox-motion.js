@@ -1,14 +1,14 @@
-import { respiration, eyelid } from './quiet-motion.js?v=e11ea1f38f';
-import { membrane } from './membrane.js?v=e11ea1f38f';
-import { Wingbeat } from './flight.js?v=e11ea1f38f';
-import { clawProfile } from './fox-limb.js?v=e11ea1f38f';
-import { stride } from './contact.js?v=e11ea1f38f';
+import { respiration, eyelid } from './quiet-motion.js?v=92422ff06f';
+import { membrane } from './membrane.js?v=92422ff06f';
+import { Wingbeat } from './flight.js?v=92422ff06f';
+import { clawProfile } from './fox-limb.js?v=92422ff06f';
+import { stride } from './contact.js?v=92422ff06f';
 const { sin, cos, PI, min, max } = Math;
 const smooth = (x) => x * x * (3 - 2 * x);
 const damp = (x, to, rate, dt) => to + (x - to) * Math.exp(-rate * dt);
 
 // Blend contact regimes separately from the power envelope. The mesh
-// deformer consumes this same short vector during Guided Tour replay.
+// deformer consumes this same short vector during documentary replay.
 let instance = 0;
 export function foxMotion(root, spine, head, young, expression, bend, wristPoint) {
   let seed = 8663 * ++instance;

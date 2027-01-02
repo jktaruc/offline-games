@@ -1,4 +1,4 @@
-import { bearingPan } from './sound.js?v=e11ea1f38f';
+import { bearingPan } from './sound.js?v=92422ff06f';
 // Ambient wildlife at reduced fidelity.
 //   Camp: grey-headed flying-foxes hanging from real branch undersides in the riverside camp (one instanced mesh).
 //         At dusk and at night part of the colony streams out over the park (instanced flapping silhouettes).
@@ -7,11 +7,11 @@ import { bearingPan } from './sound.js?v=e11ea1f38f';
 //          (utility.js: needs, personality, threats, weather); stories steer the whole flock with modes (forage, follow,
 //          roost). They update less often when far from the camera and are hidden beyond 250 m.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { Animal } from './movement.js?v=e11ea1f38f';
-import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=e11ea1f38f';
-import { flockTick } from './perf.js?v=e11ea1f38f';
+import { Animal } from './movement.js?v=92422ff06f';
+import { newBrain, choose, tickNeeds, flightDistance } from './utility.js?v=92422ff06f';
+import { flockTick } from './perf.js?v=92422ff06f';
 
-import { campLayout, roostDetail } from './ronin-wildlife/roost.js?v=e11ea1f38f';
+import { campLayout, roostDetail } from './ronin-wildlife/roost.js?v=92422ff06f';
 
 export const CAMP = { x: 372, z: -472, r: 80 };       // riverside camp, north-east corner of the park (approximate centre)
 

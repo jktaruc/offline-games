@@ -16,7 +16,7 @@ python3 tests/$E/browser/run.py . /tmp/twe-mobile --suite mobile --reuse-reflect
 
 From the opening menu choose River of Blossom. Tap Guide, then hold Let go. Tap Sniff. The guide steers and climbs. Tap Hang near the first blossom, wait for the grip, tap Feed and take off again. Repeat at the next gum. Check the bend, the view across the river to Powerhouse Parramatta, and the return past the bridges. Hang at camp. Look for the trip length, two flowering trees and saved win. Restart to check that Guide resets. Manual steering should release the guide. Dragging to look should interrupt the automatic city view.
 
-The showcase check steps normal gameplay at 30 Hz without drawing each frame. It checks both guided tours, cutaway camera restoration, pause, replay, ordinary unassisted flight, eye view and landing as well as the seven river objectives and reload. The optional reflection flag holds the first environment map during simulation. Leave it off for lighting review. Check sustained performance separately on a physical device.
+The showcase check steps normal gameplay at 30 Hz without drawing each frame. It checks both documentaries, cutaway camera restoration, pause, replay, ordinary unassisted flight, eye view and landing as well as the seven river objectives and reload. The optional reflection flag holds the first environment map during simulation. Leave it off for lighting review. Check sustained performance separately on a physical device.
 
 ## Camera and rendering
 

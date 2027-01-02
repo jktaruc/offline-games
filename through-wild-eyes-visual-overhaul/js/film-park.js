@@ -1,8 +1,8 @@
 // Detail shots in the park. The feet, bill, water and moving lid are all
 // sampled from one playhead, including when a viewer rewinds mid-action.
 import * as T from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { cockatoo } from './models/painted-cockatoo.js?v=e11ea1f38f';
-import { nestling } from './ronin-wildlife/small-animals.js?v=e11ea1f38f';
+import { cockatoo } from './models/painted-cockatoo.js?v=92422ff06f';
+import { nestling } from './ronin-wildlife/small-animals.js?v=92422ff06f';
 const { sin, cos, PI, max, min } = Math;
 const { lerp, smoothstep: ease } = T.MathUtils;
 const pulse = (t,a,b,c,d) => ease(t,a,b)*(1-ease(t,c,d));
@@ -214,6 +214,7 @@ function hollow(parent) {
     egg.rotation.z=-s*1.06;
   }
   const chicks=[nestling(true),nestling(true)];
+  chicks.forEach((chick,i)=>{chick.name='Nestling '+(i+1);});
   const down=surface(0xe1d6be);
   const bodies=chicks.map(()=>mesh(family,new T.SphereGeometry(1,18,12),down));
   family.add(...chicks);
@@ -228,7 +229,9 @@ function hollow(parent) {
     const swallow=ease(phase,2.6,3.6)*(1-ease(phase,3.6,4.4));
     const grow=ease(t,29,34);
     chicks.forEach((chick,i)=>{
-      const offer=i===first?reach:.23+.16*sin(t*4);
+      // Both chicks settle at the end of a turn. Switching which one
+      // reaches for the parent must not make either head jump.
+      const offer=i===first?reach:(.23+.16*sin(t*4))*pulse(phase,0,.64,4.36,5);
       chick.position.set(i?-.016:.017,-.036+.05*offer+.024*grow,i?-.048:.041);
       const height=(chick.position.y+.103)/2;
       bodies[i].position.copy(chick.position);
@@ -250,7 +253,9 @@ function hollow(parent) {
       a.bite(feed,.014-point.z,point.y-.006,point.x-.188);
       a.jaw.rotation.x=-.13*feed*(.5+.5*sin(t*14));
     }
-    const close=pulse(t,6,10,17,19.98);
+    // Cut from the eggs to a wider shot on “Weeks later”. Keeping the
+    // same framing would show the eggs instantly turning into chicks.
+    const close=later?0:ease(t,6,10);
     const land=lerp(.083,.034,ease(t,20,24));
     frame(.102-.104*close,land-.148*close,0,-.14+.06*close,.47+.68*close,
       .535-.27*close,.79-.39*close);

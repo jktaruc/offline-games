@@ -27,7 +27,11 @@ scenario => {
     }
   };
 
-  g.setMode('free');
+  // With an explicit launch query, verify the complete film already started
+  // by the page. No synthetic selection, seek, pause or manual takeoff.
+  const autoplay = scenario.startsWith('autoplay-');
+  if (autoplay) scenario = scenario.slice('autoplay-'.length);
+  else g.setMode('free');
   if (scenario === 'flight') {
     const results = {};
     for (const sp of ['cockatoo', 'flyingfox']) {
@@ -58,9 +62,11 @@ scenario => {
     require(g.persist(), 'save after flight');
     return results;
   }
-  g.setSpecies(scenario === 'river' ? 'flyingfox' : scenario);
-  g.hud.openMenu();
-  click(scenario === 'river' ? 'mRiver' : 'mTour');
+  if (!autoplay) {
+    g.setSpecies(scenario === 'river' ? 'flyingfox' : scenario);
+    g.hud.openMenu();
+    click(scenario === 'river' ? 'mRiver' : 'mTour');
+  }
   const a = g.animal, start = g.t;
   const elapsed = () => +(g.t - start).toFixed(2);
 
@@ -178,7 +184,7 @@ scenario => {
       require(camera.position.equals(position) && camera.quaternion.equals(rotation) &&
         camera.fov === fov && a.model.root.visible, 'shot leaked into flight');
     }
-    if (i === hz * 15) {
+    if (!autoplay && i === hz * 15) {
       const time = tour.time, vision = g.vision.active();
       click('tPause');
       click('bVision');
@@ -199,8 +205,25 @@ scenario => {
   require(chapters.length === 12 && tour.ended && !g.autopilot.on && $('summary').classList.contains('on'),
     'film did not finish');
   const result = {chapters: chapters.length, seconds: elapsed(), inserts: [...inserts],
-    replay: true, pausedVision: true, finalState: a.state, summary: $('sumBody').querySelector('h2').innerText};
-  click('sumFree');
+    autoplay, replay: !autoplay, pausedVision: !autoplay, finalState: a.state, summary: $('sumBody').querySelector('h2').innerText};
+  if (autoplay && TWE.exhibit) return result;
+  if (autoplay) {
+    require(result.summary === tour.film.title, 'wrong film credits');
+    document.querySelector('.nextFilm').click();
+    require(g.tour && g.tour.species !== scenario && g.autopilot.on, 'next film did not autoplay');
+    const narrate = g.save.settings.narrate;
+    click('tVoice');
+    require(g.save.settings.narrate !== narrate, 'voice control lost after film transition');
+    click('tVoice');
+    press('ArrowLeft', 3);
+    press('KeyR');
+    require(g.autopilot.on, 'movement or call key stopped film');
+    press('Space');
+    require(g.tour.hold, 'Space did not pause');
+    press('Space');
+    require(!g.tour.hold && g.autopilot.on, 'Space did not resume');
+    click('tExit');
+  } else click('sumFree');
   require(g.mode === 'free' && !g.tour && !tour.scenes.sets.size, 'stale film');
   return result;
 }

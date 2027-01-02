@@ -1,10 +1,10 @@
 // Film inserts use the same lit park, painted rigs and water as the wider
 // shots. The pilot keeps travelling, untouched by edits to the film clock.
 import { Vector3, Quaternion } from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { makeFilmBirds } from './film-birds.js?v=e11ea1f38f';
-import { makeFilmBats } from './film-bats.js?v=e11ea1f38f';
-import { makeFilmRiver } from './film-river.js?v=e11ea1f38f';
-import { makeFilmPark } from './film-park.js?v=e11ea1f38f';
+import { makeFilmBirds } from './film-birds.js?v=92422ff06f';
+import { makeFilmBats } from './film-bats.js?v=92422ff06f';
+import { makeFilmRiver, skimContactTime } from './film-river.js?v=92422ff06f';
+import { makeFilmPark } from './film-park.js?v=92422ff06f';
 
 export const chapterSeconds = 30;
 
@@ -106,7 +106,7 @@ export class FilmScenes {
     const crosses = mark => seconds >= mark && seconds - (time - last) < mark;
     this.tour.g.natureSound?.action(kind,seconds,time-last);
     const voice = this.tour.g.voices;
-    if (kind === 'skim' && crosses(10.3)) voice.splash();
+    if (kind === 'skim' && crosses(skimContactTime)) voice.splash();
     if (kind === 'guard' && (crosses(10.4) || crosses(15.1))) voice.chatter(.15,.52);
     if (kind === 'reunion' && crosses(1.6)) voice.chatter(-.1,.4);
     if (kind === 'lookout' && crosses(24)) voice.screech(.2,.46);

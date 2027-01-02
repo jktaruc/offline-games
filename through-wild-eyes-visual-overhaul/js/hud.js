@@ -1,25 +1,25 @@
-import {drawDistrict} from './north-edge.js?v=e11ea1f38f';
-import {outlooks} from './north-bank.js?v=e11ea1f38f';
-import {parkCard,parkStatus} from './wild-park-ui.js?v=e11ea1f38f';
-import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=e11ea1f38f';
-import { drawLead } from './wild-lead.js?v=e11ea1f38f';
-import { markerLabel } from './wild-landing.js?v=e11ea1f38f';
-import { chapterLabel } from './wild-family.js?v=e11ea1f38f';
-import { renderGuide, renderLife } from './wild-menu.js?v=e11ea1f38f';
+import {drawDistrict} from './north-edge.js?v=92422ff06f';
+import {outlooks} from './north-bank.js?v=92422ff06f';
+import {parkCard,parkStatus} from './wild-park-ui.js?v=92422ff06f';
+import { installFlightLayout, placeFlightNotice } from './wild-controls.js?v=92422ff06f';
+import { drawLead } from './wild-lead.js?v=92422ff06f';
+import { markerLabel } from './wild-landing.js?v=92422ff06f';
+import { chapterLabel } from './wild-family.js?v=92422ff06f';
+import { renderGuide, renderLife } from './wild-menu.js?v=92422ff06f';
 // HUD and menus. Only the actions that the current animal can do right now are shown.
 import * as THREE from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
-import { SPECIES, PLAYABLE } from './species.js?v=e11ea1f38f';
-import { CAMP } from './ambient.js?v=e11ea1f38f';
-import { NEED_KEYS, NEED_LABEL } from './needs.js?v=e11ea1f38f';
-import { SENSE } from './senses.js?v=e11ea1f38f';
-import { VISION } from './vision.js?v=e11ea1f38f';
-import { AUTOPILOT_MODES } from './autopilot.js?v=e11ea1f38f';
-import { FOOD, eats } from './resources.js?v=e11ea1f38f';
-import { LIFE } from './life.js?v=e11ea1f38f';
-import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=e11ea1f38f';
-import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=e11ea1f38f';
-import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=e11ea1f38f';
-import { PLACE_NAMES } from './places.js?v=e11ea1f38f';
+import { SPECIES, PLAYABLE } from './species.js?v=92422ff06f';
+import { CAMP } from './ambient.js?v=92422ff06f';
+import { NEED_KEYS, NEED_LABEL } from './needs.js?v=92422ff06f';
+import { SENSE } from './senses.js?v=92422ff06f';
+import { VISION } from './vision.js?v=92422ff06f';
+import { AUTOPILOT_MODES } from './autopilot.js?v=92422ff06f';
+import { FOOD, eats } from './resources.js?v=92422ff06f';
+import { LIFE } from './life.js?v=92422ff06f';
+import { SKILLS, skillLevel, NOTES, MASTERY, tierOf } from './progress.js?v=92422ff06f';
+import { CAREER, careerDef, dailyDef, dateKey, JOURNEYS, DISCOVERIES, DISC_CATS, criteria, scoreText } from './modes.js?v=92422ff06f';
+import { SPECIES_TIPS, MODE_TIPS } from './tips.js?v=92422ff06f';
+import { PLACE_NAMES } from './places.js?v=92422ff06f';
 
 const $ = id => document.getElementById(id);
 const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -442,7 +442,11 @@ export class HUD {
     $('menuX').onclick = () => this.closeMenu();
     $('mFree').onclick = () => { g.setMode('free'); this.closeMenu(); };
     $('mStory').onclick = () => { g.setMode('story'); this.closeMenu(); };
-    $('mTour').onclick = () => { g.setMode('tour'); this.closeMenu(); };
+    $('mTour').onclick = () => {
+      if (!g.tour || g.tour.ended) g.setMode('tour');
+      else if (!g.autopilot.on) g.setAutopilot(true);
+      this.closeMenu();
+    };
     $('mFeather').onclick = () => { if (!g.feather) g.setMode('story',{adventure:'lostFeather'}); this.closeMenu(); };
     $('mRiver').onclick = () => { if (!g.dusk) g.setMode('river'); this.closeMenu(); };
     $('mLife').onclick = () => { g.setMode('life'); this.closeMenu(); };
@@ -459,6 +463,8 @@ export class HUD {
     g.paused = true; g.tourVoice?.interrupt(); g.amb?.silence();
     g.persist();
     $('mStory').textContent = id === 'flyingfox' ? 'Story: First Night' : id === 'duck' ? 'Story: River Morning' : id === 'ibis' ? 'Story: City Ibis' : id === 'possum' ? 'Story: Night Out' : id === 'waterdragon' ? 'Story: Sun on the River' : id === 'kookaburra' ? 'Story: Home Ground' : 'Story: First Day';
+    $('mTour').querySelector('small').textContent = g.tour ? 'Return to film' :
+      (id === 'flyingfox' ? 'Flying fox' : 'Cockatoo') + ' · 6 min';
     $('mLife').hidden = $('mLife').disabled = !LIFE[id];
     this.renderStats();
     for (const btn of $('animals').querySelectorAll('[data-id]'))

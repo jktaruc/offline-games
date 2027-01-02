@@ -4,15 +4,15 @@ This edition brings the two flyers into one game in `through-wild-eyes-visual-ov
 
 ## Watch a flock
 
-Select **Guided Tour**, then choose the cockatoo or flying fox. Each tour has twelve half-minute chapters at normal speed. Look for three animals on the opening branch. Watch for an answering bow or stretch before the group takes off. With **Notes on**, the caption counts nearby companions in the shot, including your animal. A landing, turn or change of camera can move a companion out of view.
+Select **Wildlife Documentaries**, then choose the cockatoo or flying fox. Each film has twelve half-minute chapters at normal speed. Look for three animals on the opening branch. Watch for an answering bow or stretch before the group takes off. With **CC on**, the caption counts nearby companions in the shot, including your animal. A landing, turn or change of camera can move a companion out of view.
 
-Tap the picture for speed, pause and ten-second replay. **Take control** ends the group shot and hands you the controls. You can resume the pilot or end the tour. The final screen offers a repeat or Free Roam with autopilot. The two tour companions leave without changing your family history or eating your food.
+Tap the picture for speed, pause and ten-second replay. **Take control** ends the group shot and hands you the controls. You can resume or exit the film. The final screen offers a repeat or Free Roam with autopilot. The two companions leave without changing your family history or eating your food.
 
 **Vision** uses a separate preference for each flyer. The cockatoo filter sharpens details and adds warm glints to nearby edible grass seed and gum nuts. **Look** still identifies food. The flying fox keeps its existing low-light view and **Sniff**. Both views are artistic interpretations.
 
 ## What can I do here?
 
-Open **Menu → Guide** for the activities below. The guided route is a hands-on food search. It progresses separately from the six-minute tour.
+Open **Menu → Guide** for the activities below. The guided route is a hands-on food search. It progresses separately from the six-minute documentary.
 
 | Guide entry | Try it |
 | --- | --- |
