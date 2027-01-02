@@ -1,8 +1,8 @@
 // Two small painted rigs travel with the subject. They never enter the
 // player's family, take food, alter an AI flock or grant progression.
-import {Follower} from './companions.js?v=5ac764a5af';
-import {SoloFlight,kinStop} from './wild-solo-flight.js?v=5ac764a5af';
-import {socialPose,clearSocialPose} from './ronin-wildlife/social-motion.js?v=5ac764a5af';
+import {Follower} from './companions.js?v=074d5472e3';
+import {SoloFlight,kinStop} from './wild-solo-flight.js?v=074d5472e3';
+import {socialPose,clearSocialPose} from './ronin-wildlife/social-motion.js?v=074d5472e3';
 import {MathUtils as M} from '../../parramatta-park-v3/js/vendor/three-bundle.min.js';
 
 const damp=(rate,dt)=>1-Math.exp(-rate*dt);

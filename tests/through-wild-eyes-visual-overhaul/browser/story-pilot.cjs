@@ -103,6 +103,10 @@ async function play(page) {
   page.on('crash', () => errors.push('Browser crashed'));
   async function capture(name) {
     if (shots.has(name)) return;
+    if(opt.draw_every>1 && name!=='timeout'){
+      await page.evaluate(()=>{ window.captureFrame=true; });
+      await page.waitForFunction(()=>!window.captureFrame,null,{timeout:30000});
+    }
     await page.screenshot({ path: path(name + '.png') });
     shots.add(name);
     if (name === '1' && opt.width < opt.height && opt.width <= 700) {
@@ -125,7 +129,39 @@ async function play(page) {
     }
     log('Capture', name);
   }
-  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  if (opt.draw_every > 1) {
+    // Software GPU diagnostics only. Leave the game clock and every input
+    // untouched. No simulation data crosses the browser boundary.
+    log('Sampled 3D draws, interval', opt.draw_every);
+    await page.addInitScript(n=>{
+      const raf=window.requestAnimationFrame.bind(window);
+      const sample=()=>{
+        const w=window.__twe?.W;
+        if (!w?.render) return raf(sample);
+        const draw=w.render;
+        let frames=0;
+        w.render=function(...args){
+          if(frames++%n===0 || window.captureFrame){
+            const result=draw.apply(this,args);
+            window.captureFrame=false;
+            return result;
+          }
+        };
+      };
+      raf(sample);
+    },opt.draw_every);
+  }
+  const entry=await page.goto(url, { waitUntil: 'domcontentloaded' });
+  if(opt.offline) {
+    const proof=await page.evaluate(async()=>{
+      let unreachable=false;
+      try {await fetch('/probe-'+Date.now(),{cache:'no-store'});} catch {unreachable=true;}
+      return {unreachable,worker:navigator.serviceWorker.controller?.scriptURL,online:navigator.onLine};
+    });
+    log('Offline proof',entry.fromServiceWorker(),JSON.stringify(proof));
+    if(!entry.fromServiceWorker() || !proof.worker || !proof.unreachable) throw Error('Expected an offline worker response');
+    log('Offline navigation from worker');
+  }
   if (!opt.direct) {
     await page.getByRole('button', { name: opt.feather ? /The Lost Feather/ : /River of Blossom|A Night to Remember/ }).tap();
     log('Tap launch');
@@ -256,6 +292,7 @@ async function play(page) {
 
 (async () => {
   const browser = await pw[opt.browser].launch({
+    args:opt.browser==='chromium'?['--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-gpu-compositing']:[],
     executablePath: process.env['TWE_' + opt.browser.toUpperCase()], timeout: 90000,
   });
   try {
@@ -264,6 +301,16 @@ async function play(page) {
       viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 1,
       recordVideo: opt.video ? { dir: opt.evidence, size: viewport } : undefined,
     });
+    if(opt.offline) {
+      const warm=await context.newPage();
+      await warm.goto(new URL('./?q=low',url).href,{waitUntil:'domcontentloaded'});
+      await warm.waitForFunction(()=>navigator.serviceWorker?.controller,null,{timeout:180000});
+      log('Warm worker',await warm.evaluate(()=>navigator.serviceWorker.controller.scriptURL));
+      await warm.evaluate(()=>fetch('/__offline_test__').then(r=>{if(r.status!==204)throw Error('Disconnect failed');}));
+      await wait(250);
+      await warm.close();
+      await context.setOffline(true);
+    }
     const page = await context.newPage();
     log(new Date().toISOString(), opt.browser, browser.version(), url, args);
     try {

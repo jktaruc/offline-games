@@ -680,7 +680,7 @@ body.photo #stickBase,body.noui #stickBase,body.journey.auto #stickBase{display:
 #obj.river{width:308px}
 body.nightFlight #fps{display:none}
 @media (orientation:portrait) and (max-width:560px) {
- body.nightFlight #topR{display:grid;grid-template-columns:repeat(3,44px);gap:4px}
+ body.nightFlight:not(.touring) #topR{display:grid;grid-template-columns:repeat(3,44px);gap:4px}
  body.nightFlight #topR>.tb{display:contents}
  body.nightFlight #topR .sb{width:100%;padding-inline:1px}
  body.nightFlight #mapWrap{grid-column:1;grid-row:2;padding:0;justify-self:center}
@@ -757,6 +757,15 @@ body.nightFlight #obj.river #prompt:empty{display:none}
 @media(max-height:500px){#prompt{bottom:10px;max-width:38vw;font-size:12px}#stickBase:not(.on){transform:scale(.82)}#toast{top:10px;max-width:35vw}}
 #enableSound,#spoken{position:fixed;z-index:17;left:50%;transform:translateX(-50%);border-radius:18px;box-shadow:0 3px 12px #00151f55;touch-action:manipulation}
 #enableSound{top:43%;min-height:46px;padding:8px 20px}
+/* Keep both opening portraits visible while a direct launch waits for audio. */
+.nightFlight #enableSound{top:max(10px,env(safe-area-inset-top));max-width:155px;padding:6px 12px;font-size:14px}
+@media(orientation:portrait) and (max-width:560px){
+  .nightFlight #enableSound{left:auto;right:max(10px,env(safe-area-inset-right));transform:none;top:calc(max(10px,env(safe-area-inset-top)) + 103px);max-width:138px}
+}
+@media(orientation:landscape) and (max-width:700px){
+  .nightFlight #enableSound{max-width:22vw;padding:4px;font-size:12px}
+}
+.nightEnd #enableSound{display:none}
 #spoken{display:flex;align-items:center;gap:6px;bottom:calc(86px + env(safe-area-inset-bottom));width:max-content;max-width:min(520px,100vw - 424px);padding:5px 7px 5px 14px;line-height:1.35;background:#061b24ed;color:#fff5da;border:1px solid #c5ded73d;font-size:calc(15px * var(--ts,1))}
 #spoken button{font:inherit;color:var(--mint);min-width:44px;min-height:44px;background:#193c45;border:0;border-radius:12px;touch-action:manipulation}
 #spoken #replayLine{font-size:21px}
@@ -766,6 +775,26 @@ body.nightFlight #obj.river #prompt:empty{display:none}
 @media(orientation:portrait) and (max-width:840px){
   .nightFlight:not(.nightEnd) #spoken{top:var(--speech-top,30vh);bottom:auto}
 }
+@media(orientation:portrait) and (max-width:560px){
+  .nightFlight:not(.nightEnd) #spoken{max-width:92vw;top:max(var(--speech-top,30vh),calc(max(10px,env(safe-area-inset-top)) + 102px))}
+  .nightFlight:not(.nightEnd) #enableSound:not([hidden]) + #spoken{top:max(var(--speech-top,30vh),calc(max(10px,env(safe-area-inset-top)) + 157px))}
+}
+@media(orientation:portrait) and (min-width:561px) and (max-width:840px){
+  .nightFlight:not(.nightEnd) #spoken{left:max(10px,env(safe-area-inset-left));transform:none;max-width:min(520px,100vw - 190px)}
+}
+/* Leave the approach and paired portraits clear in landscape. */
+@media(orientation:landscape) and (min-width:701px) and (min-height:501px){
+  .nightFlight:not(.nightEnd) #spoken{bottom:calc(80px + env(safe-area-inset-bottom));max-width:min(500px,100vw - 434px)}
+}
+#galleryName{position:fixed;left:0;top:0;z-index:4;pointer-events:none;color:#fff7d9;font-size:13px;font-weight:700;padding:4px 9px;background:#0a252ce6;border-radius:12px;box-shadow:0 1px 6px #0004}
+#galleryName::after{content:"";position:absolute;top:100%;left:50%;width:1px;height:10px;background:#fff7d9}
+body.overlook #marker:disabled{opacity:.5}
+body.overlook #marker:disabled span,body.overlook #toast{visibility:hidden}
+body.overlook #marker:disabled{transform-origin:center}
+body.noui #galleryName,.nightEnd #galleryName{display:none}
+#acts #bLand.nextAction,#acts #bCall.nextAction,#acts #bSense.nextAction{
+ background:var(--gold);border:2px solid #fff1bc;color:#192821;font-weight:800;font-size:13px;
+ box-shadow:0 0 0 3px #2c261996,0 4px 12px #0005,inset 0 0 0 2px #ffc672}
 .nightEnd #spoken{top:calc(10px + env(safe-area-inset-top));bottom:auto;z-index:45}
 .watching #spoken{bottom:auto;top:18%;max-width:90vw;padding:4px}
 .watching.film #spoken,.photo #spoken,.noui #spoken{display:none}
@@ -851,6 +880,7 @@ body.nightFlight #obj.river #prompt:empty{display:none}
 <div id="labBar" class="panel" hidden><span id="labTxt"></span></div>
 <div id="toast" role="status"></div>
 <div id="prompt" aria-live="polite"></div>
+<div id="galleryName" hidden>Powerhouse</div>
 <button id="marker" hidden aria-label="Land on the marked branch"><span></span></button>
 <div id="marks"></div>
 <div id="fade"><div id="fadeTxt"></div></div>
@@ -997,7 +1027,7 @@ body.nightFlight #obj.river #prompt:empty{display:none}
 <script>
 // bootstrap: never leave the player on an endless loading screen
 (function(){
-  var BUILD='5ac764a5af'; var $=function(i){return document.getElementById(i)};
+  var BUILD='074d5472e3'; var $=function(i){return document.getElementById(i)};
   var api=window.TWE={build:BUILD,started:false,lastProgress:Date.now(),frac:0};
   var q=new URLSearchParams(location.search);
   // Choose the store and suppress ordinary URL actions before loading the engine.
@@ -1011,6 +1041,10 @@ body.nightFlight #obj.river #prompt:empty{display:none}
     var enter=function(id){if(api.started)return;$('loader').style.display='none';go(id)};
     if(api.exhibit){$('ldPicks').hidden=true;api.station.ready(enter);return}
     var launch=api.launchQuery, mode=launch.get('mode'), species=launch.get('species'), story=launch.get('adventure');
+    // Early audio links allowed the story to imply its species.
+    if(mode==='story' && story==='lostFeather' && !species){
+      species='cockatoo';launch.set('species',species);
+    }
     if((mode&&!['free','story','tour','river','lab','life','survival'].includes(mode)) ||
        (species&&!playable.includes(species)) ||
        (story&&(story!=='lostFeather'||mode!=='story'||species!=='cockatoo')) ||

@@ -26,6 +26,15 @@ import playwright
 
 
 class Quiet(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == '/__offline_test__' and self.server.can_disconnect:
+            self.send_response(204)
+            self.end_headers()
+            self.server.shutdown()
+            self.server.server_close()
+            return
+        super().do_GET()
+
     def log_message(self, *args):
         pass
 
@@ -52,12 +61,18 @@ def main():
     parser.add_argument('--feather', action='store_true', help='Play The Lost Feather.')
     parser.add_argument('--keep', action='store_true', help='Choose the twig response in The Lost Feather.')
     parser.add_argument('--far', action='store_true', help='Select the alternate shelter with Look.')
+    parser.add_argument('--offline', action='store_true', help='Warm the cache then relaunch in a new offline tab.')
+    parser.add_argument('--draw-every', type=int, default=1, help='Diagnostic only. Render every Nth WebGL frame on software GPUs. No physics, clock, input or HUD changes.')
     args = parser.parse_args()
+    if args.draw_every < 1:
+        parser.error('--draw-every must be at least 1')
     args.evidence.mkdir(parents=True, exist_ok=False)
     driver = Path(playwright.__file__).parent / 'driver'
     node = os.getenv('PLAYWRIGHT_NODEJS_PATH') or driver / ('node.exe' if os.name == 'nt' else 'node')
+    ThreadingHTTPServer.request_queue_size = 128
     with ThreadingHTTPServer(('127.0.0.1', 0), partial(Quiet, directory=args.root)) as server:
-        Thread(target=server.serve_forever, daemon=True).start()
+        server.can_disconnect = args.offline
+        Thread(target=server.serve_forever, kwargs={'poll_interval': .05}, daemon=True).start()
         url = f'http://127.0.0.1:{server.server_port}/through-wild-eyes-visual-overhaul/?q={args.quality}'
         if args.direct:
             url += ('&mode=story&species=cockatoo&adventure=lostFeather&autostart=1' if args.feather

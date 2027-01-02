@@ -32,6 +32,55 @@ class PerchView {
     this.aim = new V();
     this.pull = 0;
   }
+  // The centre ray can pass cleanly between two birds even when a twig
+  // hides one bill. Check the two faces, breasts and the transfer point
+  // once per perch, before settling into the opening or reunion shot.
+  pair(env, site, player, pip) {
+    if (this.pairSite===site) return;
+    this.pairSite=site;
+    this.pairYaw=0;
+    this.pairPitch=.24;
+    const tree=env.trees[site.tree],geo=env.branches.bark?.[site.type];
+    if(!tree || !geo?.index)return;
+    const local=p=>new V(p.x-tree.x,p.y-tree.y,p.z-tree.z)
+      .applyAxisAngle(THREE.Object3D.DEFAULT_UP,-tree.r).divideScalar(tree.s);
+    const left=local(player),right=local(pip),mid=left.clone().lerp(right,.5);
+    const centre=mid.clone();centre.y+=.218/tree.s;
+    const body=(p,h)=>new V(p.x,p.y+h/tree.s,p.z);
+    const targets=[body(left,.32),body(right,.32),centre,body(left,.16),body(right,.16),body(left,.085),body(right,.085)];
+    const {ray,a,b,c,hit}=this, ix=geo.index.array, pos=geo.attributes.position;
+    const nearby=[], span=2.2/tree.s;
+    for(let i=0;i<ix.length;i+=3){
+      a.fromBufferAttribute(pos,ix[i]);b.fromBufferAttribute(pos,ix[i+1]);c.fromBufferAttribute(pos,ix[i+2]);
+      if(Math.min(a.x,b.x,c.x)>centre.x+span || Math.max(a.x,b.x,c.x)<centre.x-span ||
+         Math.min(a.y,b.y,c.y)>centre.y+span || Math.max(a.y,b.y,c.y)<centre.y-span ||
+         Math.min(a.z,b.z,c.z)>centre.z+span || Math.max(a.z,b.z,c.z)<centre.z-span)continue;
+      nearby.push(i);
+    }
+    const eye=new V();
+    let best=Infinity;
+    for(const pitch of [.24,.43,.06,.62])for(const offset of [0,.28,-.28,.52,-.52]){
+      const yaw=site.yaw+Math.PI-tree.r+offset;
+      eye.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch))
+        .multiplyScalar(1.65/tree.s).add(centre);
+      let cost=Math.abs(offset)+Math.abs(pitch-.24);
+      for(let j=0;j<targets.length;j++){
+        ray.origin.copy(targets[j]);
+        const distance=ray.direction.subVectors(eye,ray.origin).length();
+        ray.direction.normalize();
+        for(const i of nearby) {
+          a.fromBufferAttribute(pos,ix[i]);b.fromBufferAttribute(pos,ix[i+1]);c.fromBufferAttribute(pos,ix[i+2]);
+          if(ray.intersectTriangle(a,b,c,false,hit) && hit.distanceTo(ray.origin)<distance){
+            cost+=j<3?4:1;
+            break;
+          }
+        }
+        if(cost>=best)break;
+      }
+      if(cost<best){best=cost;this.pairYaw=offset;this.pairPitch=pitch;}
+      if(!cost)return;
+    }
+  }
   update(dt, env, site, eye, focus, aim, minimum) {
     const geometry = env.branches.bark?.[site.type],
       tree = env.trees[site.tree];
@@ -112,7 +161,7 @@ export class CameraRig {
     if (barkView) {
       const clear = (bird || fox) && this.mode !== 'first' && this.mode !== 'aerial';
       const height = bird ? .18 : st === 'hang' ? -.195 : st === 'ground' ? .1 : -.19 * (a.flip || 0);
-      barkView.set(height, clear ? (st === 'fly' ? .44 : a.nightPair ? .45 : .26) : 0);
+      barkView.set(a.featherPair ? .21 : height, clear ? (st === 'fly' ? .44 : a.nightPair || a.featherPair ? .45 : .26) : 0);
     }
     // Blending is for one subject. Carrying the previous chase position into
     // a different habitat also makes the stem query span the whole park.
@@ -120,7 +169,7 @@ export class CameraRig {
       this.pos = this.lastSubject = null;
       this.seatAngle = this.focusHeight = undefined;
       this.manualView = false;
-      this.nectarView = 0;
+      this.nectarView = this.plumeView = 0;
       this.sharing=0; this.sharePoint=null;
       this.wasRest = undefined;
       this.easeT = this.wk = 0;
@@ -186,8 +235,13 @@ export class CameraRig {
     let fovT = this.mode === 'first' ? sp.fov + firstPerson[a.species.id][0] : this.mode === 'aerial' ? 55 : sp.fov + (st === 'fly' && !this.reduced ? Math.min(10, a.speed * 0.5) : 0);
     const pairShot=(a.featherPair||a.nightPair) && this.mode==='third' && !this.reduced && !this.manualView &&
       !I.looking && !I.lookX && !I.lookY && this.zoom===1;
-    if(a.inspectFeather && this.mode==='third' && !this.reduced && !this.manualView && this.zoom===1)fovT=cam.aspect<1?48:31;
+    const plume=bird && seated && !this.reduced && !this.manualView && this.zoom===1;
+    const inspect=plume && a.inspectFeather && a.familyView;
+    this.plumeView=plume?THREE.MathUtils.damp(this.plumeView||0,inspect?1:0,5,dt):0;
+    if(inspect)this.plumeYaw=a.featherBearing;
+    if(inspect)fovT=cam.aspect<1?47:31;
     if(pairShot) fovT=(cam.aspect<1?60:38)+14*(a.nightPull||0);
+    if(pairShot && a.featherPair)fovT=cam.aspect<1?56:32;
     if(this.gallery)fovT+=this.gallery*Math.max(0,(cam.aspect<1?85:76)-fovT);
     if (this.nectarView > .001) {
       const framing = Math.max(34, 2 * Math.atan(.22 / cam.aspect) * 180 / Math.PI);
@@ -213,7 +267,7 @@ export class CameraRig {
       const flip = st === 'approach' ? a.flip || 0 : 0;
       const air = bird ? .35 : .215 - .37 * flip;
       const rest = a.familyView
-        ? (bird ? .3 : st === 'hang' ? -.22 : .215)
+        ? (bird ? (a.featherPair ? .218 : .3) : st === 'hang' ? -.22 : .215)
         : (bird ? .225 : st === 'hang' ? -.155 : .185);
       const height = resting ? rest : air;
       this.focusHeight = this.pos && this.focusHeight !== undefined
@@ -255,6 +309,12 @@ export class CameraRig {
         shareDistance=blend*Math.max(0,Math.min(5.6,(.55*gap+.22)/Math.max(tan,.15)+gap*.28)-sp.near);
       }
     } else this.sharing=0;
+    if(this.plumeView>.001 && this.sharePoint) {
+      // The clue is attached to the bark, not the midpoint between the
+      // animal's chest and the branch. Keep the quill central on phones.
+      focus.lerp(this.sharePoint,this.plumeView);
+      shareDistance*=1-this.plumeView;
+    }
     const checkPerch = this.mode === 'third' && (st === 'hang' || st === 'perch') && a.site && !a.hop && !a.site.hollow;
     if (checkPerch) (this.perchView ||= new PerchView()).aim.copy(focus);
     else if (this.perchView) this.perchView.site = null;
@@ -277,9 +337,16 @@ export class CameraRig {
       this.visitAngle=(axis<0?-1:1)*Math.max(0,(pairShot?1.26:.78)-Math.abs(axis));
     } else if (!checkPerch || !this.sharing || a.familyView) this.visitAngle=0;
     if(this.visitAngle)yaw-=this.visitAngle*this.sharing;
-    if(pairShot && a.featherPair && this.sharing){
-      const offset=a.yaw+Math.PI-yaw;
+    let pitch=this.pitch;
+    if(pairShot && a.featherPair && this.sharing && checkPerch && a.familyView){
+      this.perchView.pair(env,a.site,a.pos,a.familyView);
+      const offset=a.site.yaw+Math.PI+this.perchView.pairYaw-yaw;
       yaw+=Math.atan2(Math.sin(offset),Math.cos(offset))*this.sharing;
+      pitch+=(this.perchView.pairPitch-pitch)*this.sharing;
+    }
+    if(this.plumeView>.001 && Number.isFinite(this.plumeYaw)){
+      yaw+=wrap(this.plumeYaw-yaw)*this.plumeView;
+      pitch+=(.63-pitch)*this.plumeView;
     }
     if (this.mode !== 'first' || this.lastEye !== a) this.eyeOffset = null;
     this.lastEye=a;
@@ -330,8 +397,8 @@ export class CameraRig {
         (a.species.size?.span || 1) / (1.52 * tan))) : sp.dist;
       const near = follow && !(this.sharing > .001) ? (bird ? 1.18 : 1.1) : sp.near;
       const base = resting ? near : st === 'approach' ? distance + (near - distance) * a.flare : distance;
-      const dT = (pairShot ? (a.nightPull||0)*4 : 0) + shareDistance + base * framing * (this.mode === 'photo' ? 1.2 : 1) * (1 + 0.6 * this.wk);
-      const p = this.pitch + (st === 'fly' ? -a.pitch * 0.35 : 0), hT = resting ? 0 : sp.height * 0.4;
+      const dT = THREE.MathUtils.lerp((pairShot ? (a.nightPull||0)*4 : 0) + shareDistance + base * framing * (this.mode === 'photo' ? 1.2 : 1) * (1 + 0.6 * this.wk),1,this.plumeView);
+      const p = pitch + (st === 'fly' ? -a.pitch * 0.35 : 0), hT = resting ? 0 : sp.height * 0.4;
       const k = damp(easing ? (follow && !resting ? 8 : 3) : 30, dt); this.dSm = this.dSm === undefined || !this.pos ? dT : this.dSm + (dT - this.dSm) * k; this.hSm = this.hSm === undefined || !this.pos ? hT : this.hSm + (hT - this.hSm) * k; const d = this.dSm;
       want = new V(focus.x + Math.sin(yaw) * Math.cos(p) * d, focus.y + Math.sin(p) * d + this.hSm, focus.z + Math.cos(yaw) * Math.cos(p) * d);
     }

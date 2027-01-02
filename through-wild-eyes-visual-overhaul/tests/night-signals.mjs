@@ -86,3 +86,26 @@ test('An alternate branch inside the camp is a valid manual landing',()=>{
   d.assist=true;
   assert.equal(d.landing(),null);
 });
+
+test('The final bend gives a single bearing without claiming a player call',()=>{
+  const kin=new KinSignal();
+  kin.tick(1,'leave');
+  kin.tick(.5,'scent');
+  kin.tick(3,'home');
+  kin.nearCamp();
+  assert.equal(kin.tick(.2,'home'),false);
+  assert.equal(kin.tick(.21,'home'),true);
+  assert.equal(kin.returned,false);
+  kin.tick(5,'home');
+  kin.nearCamp();
+  assert.equal(kin.tick(1,'home'),false);
+  assert.ok(kin.call('home'));
+  const pending=new KinSignal();
+  pending.tick(1,'leave');
+  pending.tick(3,'home');
+  pending.call('home');
+  pending.nearCamp();
+  assert.equal(pending.tick(.42,'home'),false);
+  assert.ok(pending.tick(.45,'home'));
+  assert.equal(pending.tick(4,'home'),false);
+});

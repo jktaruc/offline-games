@@ -1,5 +1,5 @@
-import { score } from './river-cue.js?v=5ac764a5af';
-import { lines, cueNumbers } from './spoken-lines.js?v=5ac764a5af';
+import { score } from './river-cue.js?v=074d5472e3';
+import { lines, cueNumbers } from './spoken-lines.js?v=074d5472e3';
 const $ = id => document.getElementById(id);
 const now = () => performance.now()/1000;
 
@@ -49,11 +49,12 @@ export class TourVoice {
     this.stop();
     this.played=new Set();
     this.current=this.last=this.cue=this.music='';
-
+    this.preparedCity=false;
     this.labels();
   }
   interrupt() {
     this.ticket={};
+    this.offset=0;
     this.pending=false;
     const a=this.g.amb;
     if (this.utterance) a.stop(this.utterance,0);
@@ -63,8 +64,19 @@ export class TourVoice {
     else $('spoken').hidden=true;
   }
   protect() {
-    // A player call or an answer takes precedence even during file loading.
-    if (this.current && this.said) this.interrupt();
+    // Leave the call and its answer clear. At the riverfront the invitation
+    // to call Mum can coincide with the end of the landmark line. Pause that
+    // recording at its current sample and finish it after the reply.
+    if (!this.current || !this.said) return;
+    const a=this.g.amb, s=this.utterance;
+    const resume=this.current==='fox-city' && (this.pending || s) && a.audible;
+    const remaining=resume && s ? s.end-a.ctx.currentTime : 0;
+    const offset=resume && s ? Math.max(0,s.src.buffer.duration-remaining) : this.offset;
+    this.interrupt();
+    if (resume && (!s || remaining>0)) {
+      this.offset=offset;
+      this.said=false;
+    }
   }
   stop() {
     if (this.temporary) {
@@ -87,11 +99,12 @@ export class TourVoice {
   replay() {
     if (!this.last) return;
     if (this.g.tour && this.last!==documentaryLine(this.g.tour)) return;
-    this.line(this.last);
+    this.line(this.last,true);
     this.update();
   }
-  line(id) {
+  line(id,replay=false) {
     this.stop();
+    this.replaying=replay;
     this.current=this.last=id;
     this.expires=now()+Math.max(4,lines[id].length/13);
     this.captions(!this.settings.narrate || !this.settings.audio.master || !this.settings.audio.narration);
@@ -100,11 +113,22 @@ export class TourVoice {
   beat(id) {
     if (this.played.has(id)) return;
     this.played.add(id);
-    if (score[id]) this.music=score[id];
+    if (score[id]) this.music=id;
     this.line(id);
   }
   arrival() {
     this.beat('fox-home');
+  }
+  // Deferred audio is eligible for the visible story beat only. GPU stalls
+  // must not consume an arbitrary wall-clock allowance during first launch.
+  matches(id) {
+    const {dusk:d,feather:f}=this.g;
+    switch(id) {
+      case 'bird-play': return f?.step==='play' && f.shared==null;
+      case 'fox-leave': return !d || d.step==='scent' || d.step==='nectar';
+      case 'fox-city': return d?.step==='city' || (d?.step==='home' && (d.back?.length ?? 7)>=6);
+      default:return true;
+    }
   }
   adventure() {
     const g=this.g;
@@ -112,7 +136,12 @@ export class TourVoice {
       const step=g.dusk.step;
       if (step==='scent' || step==='nectar') this.beat('fox-leave');
       if (step==='carry') this.beat('fox-carry');
-      if (step==='home') this.beat('fox-city');
+      if (step==='city' && !this.preparedCity && g.amb.audible) {
+        this.preparedCity=true;
+        if (this.settings.narrate && g.amb.levels.narration) g.amb.load('fox-city',true);
+        if (g.amb.levels.music) g.amb.load('lattice',true);
+      }
+      if (g.dusk.revealing || step==='home') this.beat('fox-city');
     } else if (g.feather) {
       const f=g.feather;
       if (f.step==='play' && f.shared==null) this.beat('bird-play');
@@ -123,7 +152,7 @@ export class TourVoice {
     if (this.music && g.amb.audible) {
       const id=this.music;
       this.music='';
-      g.amb.score(id);
+      if (this.matches(id)) g.amb.score(score[id],()=>this.matches(id));
     }
   }
   update() {
@@ -143,14 +172,12 @@ export class TourVoice {
     if (!this.current) return;
     // Autostart can sit at the opening perch for longer than the subtitle.
     // Keep that observation eligible until a gesture, a skip or a scene change.
-    if (this.current==='bird-play' && !this.utterance) {
-      if (g.feather?.step!=='play' || g.feather.shared!=null) {
-        this.stop();
-        return;
-      }
-      if (!this.said && !a.unsupported && this.settings.narrate && a.levels.master && a.levels.narration)
-        this.expires=now()+5;
+    if (!this.utterance && !this.replaying && !this.matches(this.current)) {
+      this.stop();
+      return;
     }
+    if (this.current==='bird-play' && !this.said && !a.unsupported && this.settings.narrate &&
+        a.levels.master && a.levels.narration) this.expires=now()+5;
     // The family signal runs on simulation time, including during the reunion shot.
     // Never start a sentence in the gap between a call and its reply.
     if (!this.said && (g.night?.kin.wait != null || g.feather?.pending != null || a.ctx?.currentTime < g.voices.priorityUntil)) {
@@ -160,13 +187,14 @@ export class TourVoice {
     if (now()>this.expires && !this.pending && !this.utterance && (!t || this.said || !this.settings.narrate)) { this.stop(); return; }
     if (this.said || !this.settings.narrate || !a.audible || !a.levels.narration ||
         a.ctx.currentTime < g.voices.priorityUntil) return;
-    const ticket=this.ticket,valid=()=>this.ticket===ticket;
+    const ticket=this.ticket,same=()=>this.ticket===ticket;
+    const valid=()=>same() && (this.replaying || this.matches(this.current));
     this.said=true;
     this.pending=true;
-    a.play(this.current,'narration',.87,{important:true,ttl:8,valid,
-      finish:()=>{if(valid())this.stop();}
+    a.play(this.current,'narration',.87,{important:true,ttl:t?8:Infinity,valid,offset:this.offset,
+      finish:()=>{if(same())this.stop();}
     }).then(s=>{
-      if (!valid()) { if (s) a.stop(s,0); return; }
+      if (!same()) { if (s) a.stop(s,0); return; }
       this.pending=false;
       if (!s) { this.expires=now()+4;this.captions(true); return; }
       this.utterance=s;

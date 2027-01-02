@@ -1,17 +1,17 @@
 // A lesson is an outing of its own. Only positions keyed by the environment,
 // the pupil's decisions and completed milestones survive leaving the world.
-import {FirstSolo,restoreSolo} from './wild-first-solo.js?v=5ac764a5af';
-import {Follower} from './companions.js?v=5ac764a5af';
-import {family, identities, bond, growthMemory} from './wild-family.js?v=5ac764a5af';
-import {manual, wildRecord, distance, nodeKey, foodKey, point, caution, memory, homeMemory} from './wild-memory.js?v=5ac764a5af';
-import {forage as takePortion, avoidLawn} from './wild-ecosystem.js?v=5ac764a5af';
-import {diet as forage, safe, restingPatch, pickMeal, routeReason} from './wild-foraging.js?v=5ac764a5af';
-import {nature} from './wild-character.js?v=5ac764a5af';
-import {homeKey, closed} from './wild-goals.js?v=5ac764a5af';
-import {disturbance} from './wild-scout.js?v=5ac764a5af';
-import {SoloFlight, foodStop, homeStop, kinStop} from './wild-solo-flight.js?v=5ac764a5af';
-import {offerGesture, clearGesture} from './ronin-wildlife/family-motion.js?v=5ac764a5af';
-import {socialPose, clearSocialPose} from './ronin-wildlife/social-motion.js?v=5ac764a5af';
+import {FirstSolo,restoreSolo} from './wild-first-solo.js?v=074d5472e3';
+import {Follower} from './companions.js?v=074d5472e3';
+import {family, identities, bond, growthMemory} from './wild-family.js?v=074d5472e3';
+import {manual, wildRecord, distance, nodeKey, foodKey, point, caution, memory, homeMemory} from './wild-memory.js?v=074d5472e3';
+import {forage as takePortion, avoidLawn} from './wild-ecosystem.js?v=074d5472e3';
+import {diet as forage, safe, restingPatch, pickMeal, routeReason} from './wild-foraging.js?v=074d5472e3';
+import {nature} from './wild-character.js?v=074d5472e3';
+import {homeKey, closed} from './wild-goals.js?v=074d5472e3';
+import {disturbance} from './wild-scout.js?v=074d5472e3';
+import {SoloFlight, foodStop, homeStop, kinStop} from './wild-solo-flight.js?v=074d5472e3';
+import {offerGesture, clearGesture} from './ronin-wildlife/family-motion.js?v=074d5472e3';
+import {socialPose, clearSocialPose} from './ronin-wildlife/social-motion.js?v=074d5472e3';
 
 const phases=['lesson','home','ready','out','feed','return','proved','wild','greet','visit'];
 const freeLife=stage=>['wild','greet','visit'].includes(stage);
