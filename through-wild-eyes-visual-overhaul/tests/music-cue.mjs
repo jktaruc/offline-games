@@ -23,3 +23,14 @@ test('One score per story beat, including after a late decode or silence',async(
   mixer.musicId='';
   assert.equal(requests[1].opts.valid(),false);
 });
+
+test('Old music opt-outs survive the upgrade and a later manual change takes precedence',async()=>{
+  const {migrate}=await import('../js/save.js');
+  const saved=migrate({schema:5,settings:{riverMusic:false,audio:{master:.42,calls:.52}}});
+  assert.equal(saved.settings.audio.music,0);
+  assert.equal(saved.settings.audio.master,.42);
+  assert.equal(saved.settings.audio.calls,.52);
+  saved.settings.audio.music=.25;
+  assert.equal(migrate(saved).settings.audio.music,.25);
+  assert.equal(migrate(null).settings.audio.music,.65);
+});

@@ -4,6 +4,8 @@ const clamp = n => Math.max(0, Math.min(1, n));
 const channels = ['music','narration','calls','ambience','effects'];
 const MAX_BYTES = 26 * 1024 * 1024;
 const MAX_VOICES = 16;
+const FETCH_MS = 10000;
+const RETRY_MS = 5000;
 const $ = id => document.getElementById(id);
 const bytes = b => b.length * b.numberOfChannels * 4;
 
@@ -74,6 +76,7 @@ export class ParkAudio {
         prime.connect(this.master); prime.onended = () => prime.disconnect(); prime.start();
       }
       if (!this.running) c.resume().then(()=>this.notice(),()=>this.notice());
+      this.primeStory();
     } catch { /* Safari may require a fresh activation after an interruption. */ }
     this.notice();
   }
@@ -116,6 +119,20 @@ export class ParkAudio {
     if (this.g.tourVoice) this.g.tourVoice.labels();
   }
   duck(on) { if (this.ducked !== on) { this.ducked = on; this.apply(); } }
+  // Start the selected story's short calls, voice and score before the first
+  // expensive draw. On a blocked launch the same work starts on the gesture.
+  primeStory() {
+    const g=this.g;
+    if (!this.ctx || !g.started || !this.levels.master || document.hidden || this.away) return;
+    const fox=g.dusk?.step==='leave', bird=g.feather?.step==='play';
+    if (!fox && !bird) return;
+    if (this.levels.narration && g.save.settings.narrate) this.load(fox?'fox-leave':'bird-play',true);
+    if (this.levels.calls) this.load(fox?'fox-3':'cockatoo-3',true);
+    if (this.levels.music) this.load(fox?'leave':'play',true);
+    if (bird && this.levels.effects) this.load('crack');
+    if (fox && this.levels.calls) this.load('colony');
+    if (this.levels.ambience) this.load('leaves');
+  }
   // Coalesce requests. Reject work beyond a small queue instead of playing late effects.
   load(id,priority = false) {
     if (!this.ctx || (this.failed.get(id) || 0) > Date.now()) return Promise.resolve(null);
@@ -125,22 +142,44 @@ export class ParkAudio {
       return Promise.resolve(b);
     }
     if (this.loading.has(id)) return this.loading.get(id);
-    if (this.queue.length >= 12) return Promise.resolve(null);
+    // Leave two waiting slots available for the next call, voice or cue.
+    if (this.queue.length >= (priority ? 12 : 10)) return Promise.resolve(null);
     const task = new Promise(resolve => this.queue[priority ? 'unshift' : 'push']({id,resolve}));
     this.loading.set(id,task);
     this.pump();
     return task;
   }
+  async fetchSample(id) {
+    const url='./audio/'+id+'.mp3?v='+this.g.opts.build, epoch=this.epoch;
+    for (let attempt=0;attempt<2;attempt++) {
+      const cancel=new AbortController(), start=performance.now();
+      // A busy initial WebGL draw can block JS long enough for the timeout
+      // task to beat a completed service-worker response. Give a late alarm
+      // one fresh deadline. The timer covers only I/O, never decode.
+      let timer=setTimeout(()=>{
+        if (performance.now()-start > FETCH_MS*1.1)
+          timer=setTimeout(()=>cancel.abort(),FETCH_MS);
+        else cancel.abort();
+      },FETCH_MS);
+      try {
+        const r=await fetch(url,{signal:cancel.signal});
+        if (r.ok) return await r.arrayBuffer();
+        if (r.status!==408 && r.status<500) break;
+      } catch {
+        // A transient network error or abort gets one shared retry.
+      } finally { clearTimeout(timer); }
+      if (epoch!==this.epoch || !this.levels.master || this.away || document.hidden) break;
+    }
+    throw Error('Audio unavailable: '+id);
+  }
   async pump() {
     if (this.inFlight >= 2 || !this.queue.length) return;
     const {id,resolve} = this.queue.shift();
     this.inFlight++;
-    const cancel = new AbortController();
-    const timer = setTimeout(()=>cancel.abort(),10000);
     try {
-      const r = await fetch('./audio/'+id+'.mp3?v='+this.g.opts.build,{signal:cancel.signal});
-      if (!r.ok) throw Error('Missing sample');
-      const b = await this.ctx.decodeAudioData(await r.arrayBuffer());
+      const data = await this.fetchSample(id);
+      const b = await this.ctx.decodeAudioData(data);
+      this.failed.delete(id);
       const size = bytes(b);
       for (const [k,old] of this.cache) {
         if (size + this.decodedBytes <= MAX_BYTES) break;
@@ -154,10 +193,9 @@ export class ParkAudio {
         resolve(b);
       } else resolve(null);
     } catch {
-      this.failed.set(id,Date.now()+30000);
+      this.failed.set(id,Date.now()+RETRY_MS);
       resolve(null); // Missing or unsupported audio never stalls the game.
     } finally {
-      clearTimeout(timer);
       this.loading.delete(id); this.inFlight--; this.pump();
     }
   }
@@ -216,10 +254,10 @@ export class ParkAudio {
     this.musicId = '';
     this.g.natureSound?.reset();
   }
-  score(id) {
+  score(id,stillHere=()=>true) {
     if (!this.audible || this.musicId === id) return;
     this.musicId = id;
-    this.play(id,'music',.47,{important:true,fade:.7,ttl:3,valid:()=>this.musicId===id})
+    this.play(id,'music',.47,{important:true,fade:.7,ttl:Infinity,valid:()=>this.musicId===id && stillHere()})
       .then(s=>{ if (s) for (const v of this.live) if (v.bus==='music' && v!==s) this.stop(v,1.05); });
   }
 }

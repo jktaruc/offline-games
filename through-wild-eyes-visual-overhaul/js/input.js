@@ -168,6 +168,7 @@ export class Input {
       RoninMobileInput.bindPointers(el, {
         down: (e) => {
           e.preventDefault();
+          if (el.disabled) return;
           ids.add(e.pointerId);
           this.held[key] = true;
           el.classList.add('held');
@@ -210,15 +211,15 @@ export class Input {
       ['bPhoto', 'photo'],
     ]) {
       const el = $(id);
-      // WebKit can focus Feed on a tap. Its disappearance at takeoff
-      // would then emit blur and cancel a new, unrelated Flap contact.
-      // Prevent pointer focus on transient actions only. Leave their click,
-      // keyboard focus and the shared blur/cancellation path intact.
-      if (el && (id === 'bLand' || id === 'bAlt'))
+      // WebKit may leave the tapped verb focused. The next Space would
+      // click Call again instead of taking off. Keep Tab / Space activation
+      // on deliberately keyboard-focused controls and leave menus alone.
+      if (el && id !== 'bMenu')
         el.addEventListener('mousedown', e => { if (e.button === 0) e.preventDefault(); });
       if (el)
         el.addEventListener('click', (e) => {
           e.preventDefault();
+          if (e.detail > 0 && id !== 'bMenu' && document.activeElement === el) el.blur();
           this.on(a);
         });
     }

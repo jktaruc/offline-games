@@ -32,8 +32,63 @@ export function stationURL(url, seconds) {
   clean.hash = '';
   for (const key of [...keep.keys()]) if (!['q','v','single'].includes(key)) keep.delete(key);
   keep.set('exhibit','1');
-  keep.set('idle', String(seconds));
+  // A supervised run may disable reset, but never hand that setting to a guest.
+  keep.set('idle', Number(seconds)===180?'180':'60');
   return clean.href;
+}
+
+export function stationAccess(query) {
+  const staff=query.get('staff')==='1';
+  const idle=query.get('idle');
+  return {staff,seconds:idle==='180'?180:staff && idle==='0'?0:60};
+}
+
+// Only new progress towards a waypoint buys more time. On the first landing
+// prompt, latch that target so a Guide orbit cannot restart the visitor clock.
+export class GuideProgress {
+  advances(g) {
+    const route=g.dusk||g.feather, dest=g.objTarget;
+    if(!route?.assist || !dest || g.animal?.state!=='fly') {
+      this.goal=null;
+      return false;
+    }
+    if(route.step==='scent' || route.step==='answer' ||
+       (route.step==='leadHome' && !route.invited)) return false;
+    const goal=route.step+'|'+dest.x+'|'+dest.z;
+    if(goal!==this.goal){
+      this.goal=goal;
+      this.best=Infinity;
+    }
+    if(route.landing()) this.best=0;
+    const pos=g.animal.pos;
+    const distance=Math.hypot(pos.x-dest.x,pos.z-dest.z);
+    if(distance+1>this.best) return false;
+    this.best=distance;
+    return true;
+  }
+}
+
+function padHeld() {
+  // padPrev contains button edges from the last read, even after unplugging.
+  try {
+    for(const pad of navigator.getGamepads?.() || []) {
+      if(pad?.connected && (pad.buttons.some(b=>b.pressed) || pad.axes.some(v=>Math.abs(v)>.15))) return true;
+    }
+  } catch {} // Gamepad access may be disabled in embedded browsers.
+  return false;
+}
+
+export function stationBusy(g,progress,sinceInput,reunion) {
+  if(!g || g.paused) return false;
+  if(reunion) return true;
+  if(g.tour) return !!g.autopilot?.on && !g.tour.hold && !g.tour.ended;
+  const controls=g.input, a=g.animal;
+  const guided=progress.advances(g);
+  const held=controls && (controls.stick.id!==null || Object.values(controls.held).some(Boolean) ||
+    Object.values(controls.keys).some(Boolean) || (controls.pads && padHeld()));
+  // Allow a deliberate unassisted glide, even when no control is held.
+  const glide=a?.state==='fly' && !(g.dusk||g.feather)?.assist && sinceInput<20000;
+  return !!held || glide || guided || a?.state==='approach' || a?.feedT>0;
 }
 
 const styles = `
@@ -100,7 +155,16 @@ export function mountStation(ui, query) {
   const game = () => window.__twe;
   const single = query.get('single') === '1';
   const now = () => Date.now();
-  const clock = new IdleClock(query.get('idle') ?? '60',now());
+  const {staff,seconds}=stationAccess(query);
+  let visitSeconds=seconds;
+  // Never leave an unattended operator screen or result screen without a timer.
+  const clock = new IdleClock(seconds || 60,now());
+  const progress = new GuideProgress();
+  // Staff setup is a one-shot launch option on the operator's device. Keep
+  // it out of reloads, Back, shared links and all subsequent guest visits.
+  if(query.has('staff') || query.get('idle')==='0') {
+    try { history.replaceState(history.state,'',stationURL(location.href,seconds)); } catch {}
+  }
   const access = { mute:false, music:true, narrate:true, subtitles:true, lefty:false, reduced:matchMedia('(prefers-reduced-motion:reduce)').matches, textSize:'normal' };
   const allowed = id => Object.prototype.hasOwnProperty.call(choices,id) && !(single && choices[id][0]==='cockatoo');
   let pending = '', enter = null, selected = '', resetting = false;
@@ -111,13 +175,13 @@ export function mountStation(ui, query) {
   document.body.classList.add('station');
   const cover = document.createElement('main');
   cover.id = 'stationCover';
-  const card = (id,animal,hook) => `<button id="st-${id}" class="stStory" data-start="${id}"><span class="portrait" aria-hidden="true"></span><span><small>${animal} · ~5 min</small><b>${choices[id][1]}</b>${hook}<strong>Take flight →</strong></span></button>`;
+  const card = (id,animal,hook,minutes) => `<button id="st-${id}" class="stStory" data-start="${id}"><span class="portrait" aria-hidden="true"></span><span><small>${animal} · ~${minutes} min</small><b>${choices[id][1]}</b>${hook}<strong>Take flight →</strong></span></button>`;
   cover.innerHTML=`<h1>Through <em>Wild</em> Eyes</h1>
     <p class="hook">Parramatta Park · ${single?'One young flying fox. A hundred voices.':'Two lives. One city. A different way home.'}</p>
-    <div class="stCards">${card('night','Grey-headed flying fox','Find your way home')}${single?'':card('feather','Sulphur-crested cockatoo','Bring your friend home')}</div>
-    <p class="stInfo">Steer with the stick or arrow keys. Hold Flap or Space to climb.</p>
-    <div class="row"><button class="btn" id="stAccess">Access &amp; sound</button><button class="btn" id="stFilm">Guided Tour · documentary</button><button class="btn" id="stStaff">Staff</button></div>
-    <div class="stInfo" id="stQueue" role="status"></div>`;
+    <div class="stCards">${card('night','Grey-headed flying fox','Call to Mum, then hold Let go.','5')}${single?'':card('feather','Sulphur-crested cockatoo','Share or keep the gumnut, then take off.','2')}</div>
+    <p class="stInfo">Steer with the stick or arrows. Tap Guide for help. Hold Flap or Space to climb.</p>
+    <div class="row"><button class="btn" id="stAccess">Access &amp; sound</button><button class="btn" id="stFilm">Guided Tour · documentary</button><button class="btn" id="stStaff">${staff?'Staff':'Station info'}</button></div>
+    <div class="stInfo"><span id="stQueue" role="status"></span> <button class="btn" id="stCancel" hidden>Cancel</button></div>`;
   $('loader').appendChild(cover);
   $('loader').setAttribute('aria-label','Choose an adventure');
   for (const el of [$('ldStatus'),$('ldBar'),$('ldHint'),$('ldDetail'),$('ldRetry').parentNode]) cover.appendChild(el);
@@ -176,7 +240,7 @@ export function mountStation(ui, query) {
       g.paused=true;
       if(g.started) { g.save.settings.audio.master=0;g.applyAudio(); }
     }
-    const url=stationURL(location.href,clock.interval/1000);
+    const url=stationURL(location.href,visitSeconds);
     // One-shot handoff lives only in this history entry. Never put a visitor
     // identifier or start command in a link, personal store or worker cache.
     try {
@@ -184,25 +248,31 @@ export function mountStation(ui, query) {
       location.reload();
     } catch { location.replace(url); }
   }
+  function queue(id) {
+    pending=id;
+    $('stQueue').textContent=id?choices[id][1]+' will start when the park is ready.':'';
+    $('stCancel').hidden=!id;
+    cover.querySelectorAll('button[data-start]').forEach(el=>el.setAttribute('aria-pressed', String(el.dataset.start===id)));
+  }
   function start(id) {
-    if (resetting || selected || ui.failed || !allowed(id) || (pending && pending!==id)) return;
+    if (resetting || selected || ui.failed || !allowed(id)) return;
     if (!enter) {
-      pending=id;
-      $('stQueue').textContent=choices[id][1]+' will start when the park is ready.';
-      cover.querySelectorAll('button[data-start]').forEach(el=>el.setAttribute('aria-pressed', String(el.dataset.start===id)));
+      queue(id);
       return;
     }
-    selected=id;pending='';
+    selected=id;
+    queue('');
     close();
+    clock.interval=visitSeconds*1000;
     apply();
     ui.tour=id==='filmFox'||id==='filmBird';
     ui.dusk=id==='night';ui.feather=id==='feather';
     try {
       if(!history.state?.station) history.pushState({station:true},'',stationURL(location.href,clock.interval/1000));
     } catch {}
-    clock.resume(now());
     document.activeElement?.blur();
     enter(choices[id][0]);
+    clock.resume(lastHuman=now());
     if(access.mute)silence();
   }
 
@@ -215,6 +285,10 @@ export function mountStation(ui, query) {
     release();
     previousFocus?.focus({preventScroll:true});previousFocus=null;
     clock.resume(now());
+  }
+  function resume() {
+    close();
+    if(pending && enter) start(pending);
   }
   const button = (id,text,primary=false) => `<button id="${id}" class="btn${primary?' pri':''}">${text}</button>`;
   function show(view) {
@@ -241,19 +315,22 @@ export function mountStation(ui, query) {
       title='Guided Tour';body='<p>Watch a six-minute wildlife documentary.</p>';
       actions=button('stFilmFox','Flying fox',true)+(single?'':button('stFilmBird','Cockatoo'))+button('stResume','Back');
     } else if(view==='staff'){
-      title='Station';
-      body=`<p id="stInfo"></p><label>Idle reset<select id="stIdle"><option value="60">1 minute</option><option value="180">3 minutes</option><option value="0">Off</option></select></label><p>Visitors get a 15-second warning before reset.</p>`;
-      actions+=button('stReset','Reset station');
+      title='Station info';
+      body='<p id="stInfo"></p>';
+      if(staff && !selected) {
+        body+='<label>Idle reset<select id="stIdle"><option value="60">1 minute</option><option value="180">3 minutes</option><option value="0">Off for this visit</option></select></label><p>Visitors get a 15-second warning. Off is for supervised rehearsal only. Reset restores a timed station.</p>';
+        actions+=button('stReset','Reset station');
+      }
     } else {
       title=selected?'Flight paused':'Access & sound';
       const toggle=(key,label)=>`<label><input type="checkbox" data-setting="${key}" ${access[key]?'checked':''}>${label}</label>`;
-      body=(selected?'<p>Use the stick or arrows to steer. Hold Flap or Space to climb. Follow the next cue at the top.</p>':'')+
+      body=(selected?'<p>Use the stick or arrows to steer. Hold Flap or Space to climb. Tap Guide for help steering. You choose when to land and call.</p>':'')+
         toggle('mute','Mute sound')+toggle('music','Music')+toggle('narrate','Narration')+toggle('subtitles','Subtitles')+toggle('reduced','Reduce motion')+toggle('lefty','Swap touch controls')+
         '<label>Text size<select id="stText" data-setting="textSize"><option value="normal">Normal</option><option value="large">Large</option><option value="larger">Larger</option></select></label>';
-      if(selected) actions+=button('stExit','Finish visit')+button('stOperator','Staff');
+      if(selected) actions+=button('stExit','Finish visit')+button('stOperator','Station info');
     }
     overlay.innerHTML=`<div class="box panel"><h2 id="stHeading">${title}</h2>${body}<div class="row">${actions}</div></div>`;
-    if($('stIdle')) $('stIdle').value=String(clock.interval/1000);
+    if($('stIdle')) $('stIdle').value=String(visitSeconds);
     if($('stText')) $('stText').value=access.textSize;
     status();
     overlay.classList.add('on');
@@ -269,12 +346,13 @@ export function mountStation(ui, query) {
   }
   function keep(){
     clock.resume(now());
-    if(lastPanel) show(lastPanel);else close();
+    if(lastPanel) show(lastPanel);else resume();
   }
   overlay.addEventListener('change',e=>{
     const el=e.target;
-    if(el.id==='stIdle') {
-      clock.interval=Number(el.value)*1000;
+    if(el.id==='stIdle' && staff && !selected) {
+      visitSeconds=Number(el.value);
+      clock.interval=(visitSeconds||60)*1000;
       try {history.replaceState(history.state,'',stationURL(location.href,el.value));}catch{}
     } else if(el.dataset.setting) {
       access[el.dataset.setting]=el.type==='checkbox'?el.checked:el.value;
@@ -285,7 +363,7 @@ export function mountStation(ui, query) {
   const actions={
     stAccess:()=>show('access'),stFilm:()=>show('film'),stStaff:()=>show('staff'),stOperator:()=>show('staff'),
     stFilmFox:()=>{close();start('filmFox');},stFilmBird:()=>{close();start('filmBird');},
-    stExit:()=>show('exit'),stResume:close,stKeep:keep,stEnd:()=>reset(),stReset:()=>reset(),
+    stCancel:()=>queue(''),stExit:()=>show('exit'),stResume:resume,stKeep:keep,stEnd:()=>reset(),stReset:()=>reset(),
     tExit:()=>show('exit'),sumAgain:()=>reset(true),sumFree:()=>reset(),stChoose:()=>reset(),
   };
   document.addEventListener('click',e=>{
@@ -301,6 +379,7 @@ export function mountStation(ui, query) {
     const showing=summary.classList.contains('on') && !summary.classList.contains('reunion');
     if(!showing || finished)return;
     finished=true;
+    if(!clock.interval) clock.interval=60000;
     const film=selected.startsWith('film');
     $('sumAgain').textContent=film?'Replay documentary':'Replay this story';
     $('sumFree').textContent='Finish';
@@ -311,7 +390,7 @@ export function mountStation(ui, query) {
   addEventListener('keydown',e=>{
     if(e.key==='Escape' && panel) {
       e.stopImmediatePropagation();e.preventDefault();
-      panel==='warning'?keep():close();return;
+      panel==='warning'?keep():resume();return;
     }
     if(e.key==='Tab' && (panel || !selected || finished)){
       const root=panel?overlay:finished?summary:cover;
@@ -330,7 +409,7 @@ export function mountStation(ui, query) {
   addEventListener('pageshow',event=>{if(event.persisted)reset();});
   addEventListener('visibilitychange',()=>{
     if(document.hidden){hiddenSince=now();release();return;}
-    if(hiddenSince && clock.interval && now()-hiddenSince>=clock.interval+15000 && (selected || changed))reset();
+    if(hiddenSince && clock.interval && now()-hiddenSince>=clock.interval+15000 && (selected || changed || panel || pending || staff))reset();
     else if(!panel)activity();
     hiddenSince=0;
   });
@@ -338,20 +417,16 @@ export function mountStation(ui, query) {
     if(resetting||document.hidden)return;
     status();
     const g=game(),a=g?.animal;
-    if(ui.failed || !panel && !changed && !ui.started)return;
-    const controls=g?.input;
-    const held=controls && (controls.stick.id!==null || Object.values(controls.held).some(Boolean) ||
-      Object.values(controls.keys).some(Boolean) || controls.padPrev.some(Boolean) ||
-      (controls.I.analog && (controls.I.x || controls.I.y)));
-    // Let a deliberate glide run, but a drifting abandoned flight must still expire.
-    const glide=a?.state==='fly' && now()-lastHuman<20000;
-    const moving=!panel && !finished && !g?.paused && (
-      held || glide || (g?.tour && !g.tour.hold && !g.tour.ended && g.autopilot?.on) ||
-      a?.state==='approach' || a?.feedT>0 || (a?.state==='fly' && (g?.dusk?.assist || g?.feather?.assist)) ||
-      summary.classList.contains('reunion'));
+    // A queued story is still loading. A long shader compile must not
+    // put a warning over the picker before the first playable frame.
+    if(ui.failed || (!panel && !ui.started && (pending || (!changed && !staff))))return;
+    const moving=!panel && !finished && stationBusy(g,progress,now()-lastHuman,summary.classList.contains('reunion'));
     if(!moving && !panel && !finished && selected && !g?.tour && now()-clock.last>18000 && now()-lastHint>30000 && !a?.feedT){
       lastHint=now();
-      if(a?.state!=='fly' && !g?.hud?.prompt)g?.hud?.toast('Hold the gold button or Space to fly.',3200);
+      const cue=g?.feather?.hint() || g?.dusk?.hint();
+      if(cue)g.hud.toast(cue,3200);
+      else if(!g?.feather && !g?.dusk && a?.state!=='fly' && !g?.hud?.prompt)
+        g?.hud?.toast('Hold the gold button or Space to fly.',3200);
     }
     const state=clock.tick(now(),moving);
     if(state==='reset')reset();
@@ -375,7 +450,7 @@ export function mountStation(ui, query) {
   return {
     ready(callback) {
       enter=callback;
-      if(pending)start(pending);
+      if(pending && !panel)start(pending);
     },
     intercept,
   };

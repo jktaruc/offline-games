@@ -48,7 +48,11 @@ export class Voices {
     this.contact('fox',pan,volume,young?'signal':'mother');
   }
   colony(pan,volume) {
-    if (!this.amb.ducked) this.amb.play('colony','calls',.23*volume,{pan,gap:18+this.random()*10,fade:.35});
+    const a=this.amb;
+    if (a.ducked) return;
+    const opening=a.g.dusk?.step==='leave';
+    a.play('colony','calls',.23*volume,{pan,gap:18+this.random()*10,fade:.35,
+      ttl:opening?Infinity:.4,valid:()=>!a.ducked && (!opening || a.g.dusk?.step==='leave')});
   }
   effect(id,level,gap=.45,key=id,pan=0) {
     this.amb.play(id,'effects',level*(.86+this.random()*.14),{
@@ -56,7 +60,17 @@ export class Voices {
     });
   }
   wing(species,strength=1) {
-    const bird = species !== 'flyingfox';
+    const a=this.amb;
+    if (!a.audible || !a.levels.effects || a.ctx.currentTime<a.cool.get('wing')) return;
+    const bird=species!=='flyingfox', now=a.ctx.currentTime;
+    // A stronger downstroke after a glide, then quieter, irregular groups.
+    // Keep each attack tied to the animation and alternate the two takes.
+    if (!this.strokes || now-this.lastWing>1 || strength>1) {
+      this.strokes=3+Math.floor(this.random()*4);
+      this.effort=.76+this.random()*.18;
+    } else strength*=this.effort;
+    this.lastWing=now;
+    this.strokes--;
     this.effect(this.variant(bird?'bird-wing':'fox-wing'),.26*strength,.24,'wing',(this.random()-.5)*.35);
   }
   meal(kind) { this.effect(kind==='water'||kind==='blossom'?'drink':kind==='gumnut'||kind==='lawn'?'crack':'feed',.5); }
